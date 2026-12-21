@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>annotations</Nullable>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants>FM_FIXTURES</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="../Cycle.cs" Link="Cycle.cs"/><Compile Include="../ClubLists.cs" Link="ClubLists.cs"/></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../SaveSummary.cs" Link="SaveSummary.cs"/>
+    <Compile Include="../Graduation.cs" Link="Graduation.cs"/>
+    <Compile Include="../HolidayLeg.cs" Link="HolidayLeg.cs"/>
+    <Compile Include="../AcademyLists.cs" Link="AcademyLists.cs"/>
+    <Compile Include="../JulyRoster.cs" Link="JulyRoster.cs"/>
+    <Compile Include="../Career.cs" Link="Career.cs"/>
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
+  </ItemGroup>
+</Project>
