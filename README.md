@@ -2,7 +2,9 @@
 
 [Italiano](GUIDA-LOCALE.md) · [English setup](SETUP-EN.md) · [Note di rilascio](NOTE_RILASCIO.md)
 
-**Youth Intake Live 0.14.0** is an optional Windows plugin for [Italian Youth Revolution](https://github.com/Matt7046/fm27-italian-youth-revolution). The editor file defines the competitions and the teams. This plugin handles two changes in a running local career.
+**Youth Intake Live 0.14.1** is an optional Windows plugin for [Italian Youth Revolution](https://github.com/Matt7046/fm27-italian-youth-revolution). The editor file defines the competitions and the teams. The plugin handles two seasonal changes and fixes the **First Team** tab on club profiles.
+
+When you search for a youth club, **First Team** opens the parent club’s senior squad. **Registration** in your own squad menu still follows the team you manage.
 
 | When | What changes | Clubs |
 |---|---|---|
@@ -11,9 +13,15 @@
 
 The March change temporarily prevents the affected U20s from calling up U18 players, usually between 4 and 26 March. It can extend into early April. After the July move FM can reassign players. Squad changes with an unemployed manager are experimental. Keep an independent backup.
 
+## Download for Windows x64
+
+[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [Youth Intake Live 0.14.1 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/download/v0.14.1/Youth-Intake-Live-0.14.1-Windows-x64.zip) · [Fix92](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/Fix92)
+
+[Step-by-step installation in English](SETUP-EN.md) · [Installazione passo per passo in italiano](GUIDA-LOCALE.md)
+
 ## Installation
 
-1. Get the editor data from the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3847441908) or the [mod releases](https://github.com/Matt7046/fm27-italian-youth-revolution/releases). Install the plugin separately with BepInEx 6 IL2CPP x64.
+1. Get the editor data from the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3847441908) or the [mod releases](https://github.com/Matt7046/fm27-italian-youth-revolution/releases). Install [BepInEx 6 IL2CPP x64](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) following the [FM27 setup guide](SETUP-EN.md), then install the separate plugin ZIP.
 2. Start a career with the FMF enabled, save locally, then exit FM completely.
 3. Run `PreparaCarriera.bat` once on your original save. Wait for **Copia verificata**.
 4. Restart FM from Steam. Use **Load Game** to open the registered file starting with `YIL - `. Look for `CAREER ready` and `schools=37` in the BepInEx log.

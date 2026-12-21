@@ -6,9 +6,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ColorsDev.FM27.YouthIntakeLive</AssemblyName>
-    <Version>0.14.0</Version>
+    <Version>0.14.1</Version>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-    <Lib Condition="'$(Lib)' == ''">$(MSBuildProgramFiles32)\Steam\steamapps\common\Football Manager 27\BepInEx</Lib>
+    <Lib>D:\FM27\BepInEx</Lib>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />

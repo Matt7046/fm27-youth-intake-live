@@ -9,7 +9,7 @@ using Flags=FM.UI.ContinueManagerModule.ContinueFlowFlags;
 
 namespace ColorsDev.FM27.YouthIntakeLive;
 
-[BepInPlugin(Id,"Youth Intake Live","0.14.0")]
+[BepInPlugin(Id,"Youth Intake Live","0.14.1")]
 public sealed partial class Plugin : BasePlugin
 {
     const string Id="tech.colorsdev.fm27.youth-intake-live";
@@ -72,6 +72,7 @@ public sealed partial class Plugin : BasePlugin
             } catch(Exception e) { Log.LogWarning("Named start unavailable. Session mode only. "+e.Message); }
             WatchMovements(hooks);
             WatchHolidayOptions(hooks);
+            WatchProfileTabs(hooks);
             try { After(typeof(ContinueManagerModule),"GoingOrReturningFromHolidayEvent",nameof(HolidayChange)); }
             catch(Exception e) { Log.LogWarning("Holiday events not available. "+e.Message); }
             Log.LogInfo("Monitoring. Waiting for an approved local career or trial.");
@@ -203,6 +204,7 @@ public sealed partial class Plugin : BasePlugin
         } catch(Exception e) { p.Warn(e.Message); }
     }
     void Forget(string why) {
+        profileIndex=null;
         if (active!=null) Log.LogWarning("Previous test session ended while order was temporary. No further writes to old data.");
         inter=0; control=null; day=default; nextCheck=idleSince=0; attempts=0; active=null;
         db=null; career=pendingCareer=false; careerHuman=careerSession=null; nextBind=0;

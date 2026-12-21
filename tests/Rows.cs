@@ -23,6 +23,28 @@ internal static class Rows
         }
         CareerMap Map()=>new(schools,x=>(int)(x/100));
         var map=Map();
+        int next=5000;
+        foreach(var s in schools.Values) foreach(int uid in s.Sides.Keys) s.ProfileRows.Add(uid,next++);
+        var nav=new ProfileIndex(schools);
+        expect(nav.Count==78 && !nav.TryParent(99,out _),"profile table independent of team indexes");
+        foreach(var school in schools.Values) {
+            int senior=school.ProfileRows[school.A.Parent];
+            expect(!nav.TryParent(senior,out _),"keep parent "+school.A.Name);
+            foreach(var pair in school.ProfileRows.Where(x=>x.Key!=school.A.Parent))
+                expect(nav.TryParent(pair.Value,out var route) && route.ParentIndex==senior &&
+                    route.ParentUid==school.A.Parent && route.ChildUid==pair.Key &&
+                    !nav.TryParent(school.Sides[pair.Key].Id,out _),"direct profile "+pair.Key);
+        }
+        bool BadProfile() {try {new ProfileIndex(schools);return false;}catch(InvalidDataException){return true;}}
+        var lazio=schools[1140];
+        int young=lazio.ProfileRows[lazio.A.U20];
+        lazio.ProfileRows[lazio.A.U20]=lazio.ProfileRows[1140];
+        expect(BadProfile(),"duplicate profile rejected");
+        lazio.ProfileRows.Remove(lazio.A.U20);
+        expect(BadProfile(),"missing profile rejected");
+        lazio.ProfileRows.Add(lazio.A.U20,94002);
+        var fresh=new ProfileIndex(schools);
+        expect(!fresh.TryParent(young,out _) && fresh.TryParent(94002,out var found) && found.ParentUid==1140,"new session direct Lazio");
         var season=new Season{Career=map,Mode=Mode.Annual};
         var day=new DateTime(2029,3,4);
         foreach(var a in Academy.All) {

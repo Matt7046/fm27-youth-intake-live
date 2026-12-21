@@ -1,14 +1,46 @@
-# Youth Intake Live 0.14.0
+# Youth Intake Live 0.14.1
 
 Plugin facoltativo per Football Manager 27 su Windows x64, versione 27.2.1+2536568. Richiede BepInEx IL2CPP e una carriera in singolo con le 37 società di [Italian Youth Revolution](https://github.com/Matt7046/fm27-italian-youth-revolution) e le rispettive giovanili. L'aggiornamento delle rose da disoccupato modifica la memoria della partita aperta ed è sperimentale. Usa una copia separata.
 
-## Installazione su Windows
+## Tre download per iniziare
 
-Usa la versione di Football Manager 27 indicata sopra. Per la prova con Italian Youth Revolution Fix92 abbiamo usato BepInEx 6 IL2CPP x64, build 785. Il [Workshop di Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3847441908) distribuisce i dati dell’Editor. Il plugin si installa separatamente. Conserva una copia dei salvataggi prima di iniziare.
+1. **Italian Youth Revolution Fix92** aggiunge squadre e campionati. Iscriviti su [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3847441908) oppure scarica il solo file `.fmf` dalla [release Fix92](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/Fix92) e mettilo in `Documenti\Sports Interactive\Football Manager 27\editor data`. Attiva una sola copia. Per giocare basta il file FMF.
+2. **[Scarica BepInEx 6 per Windows x64, build 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip)**. È il programma che carica il plugin all’avvio. Nel [catalogo ufficiale](https://builds.bepinex.dev/projects/bepinex_be) cerca la build 785 e scegli `Unity.IL2CPP-win-x64`. Il pacchetto Mono, la versione x86 e BepInEx 5 sono incompatibili con questa configurazione. [Istruzioni ufficiali](https://docs.bepinex.dev/master/articles/user_guide/installation/unity_il2cpp.html).
+3. **[Scarica Youth Intake Live 0.14.1 per Windows x64](https://github.com/Matt7046/fm27-youth-intake-live/releases/download/v0.14.1/Youth-Intake-Live-0.14.1-Windows-x64.zip)**. Nella [pagina del rilascio](https://github.com/Matt7046/fm27-youth-intake-live/releases/tag/v0.14.1) scegli `Youth-Intake-Live-0.14.1-Windows-x64.zip`. Gli archivi “Source code” contengono i sorgenti. Il Workshop installa solo i dati della mod.
 
-- Con il gioco chiuso, metti l’FMF di Italian Youth Revolution in `Documenti\Sports Interactive\Football Manager 27\editor data`. Attiva una sola versione della mod.
-- Nella cartella di installazione del gioco, con BepInEx già configurato, inserisci `ColorsDev.FM27.YouthIntakeLive.dll` e `ZstdSharp.dll` in `BepInEx\plugins\YouthIntakeLive`.
-- Tieni `PreparaCarriera.bat` e `PreparaCarriera.ps1` insieme nella stessa cartella del plugin. Il BAT prepara la copia della partita e non installa le DLL.
+## 1. Installa BepInEx una sola volta
+
+Se BepInEx è già attivo, verifica versione e registro al punto 4. Conserva le altre mod e passa all’installazione del plugin. Se usi un altro caricatore o trovi una DLL omonima, evita di sovrascriverla. Salva una copia delle cartelle interessate e verifica prima la compatibilità.
+
+1. Chiudi FM27. In Steam apri **Libreria → Football Manager 27 → ingranaggio → Gestisci → Sfoglia i file locali**. Individua `fm.exe`. Questa è la cartella di installazione anche quando la libreria si trova su un altro disco. La cartella `editor data` nei Documenti serve all’FMF.
+2. In Esplora file attiva **Visualizza → Mostra → Estensioni nomi file**. Estrai lo ZIP di BepInEx in una cartella temporanea. Su una nuova installazione, per riprodurre la configurazione provata su FM27, rinomina **solo il file appena estratto** da `winhttp.dll` a `version.dll`. Se `version.dll` o `winhttp.dll` esiste già accanto a `fm.exe`, fermati e verifica il caricatore presente. Non modificare file di Windows.
+3. Copia il **contenuto** della cartella estratta accanto a `fm.exe`. Includi `BepInEx`, `dotnet`, `doorstop_config.ini`, `version.dll` e gli altri file dello ZIP. Evita un livello di cartelle aggiuntivo. Usa un solo nome per la DLL di avvio.
+4. Avvia il gioco da Steam. Il primo avvio può richiedere diversi minuti per creare i file di `interop`. Arrivato al menu principale, esci dal gioco. Apri `BepInEx\LogOutput.log` con Blocco note e verifica che riporti la build `6.0.0-be.785` e `Chainloader startup complete`. Se manca il registro, ricontrolla i percorsi prima di creare la carriera.
+
+## 2. Installa Youth Intake Live
+
+1. A gioco chiuso estrai lo ZIP di Youth Intake Live. Unisci la sua cartella `BepInEx` a quella accanto a `fm.exe`. In alternativa copia la sola cartella `YouthIntakeLive` in `BepInEx\plugins`. Verifica che il percorso non contenga `BepInEx\BepInEx`. Tieni insieme le due DLL, il BAT e lo script PowerShell.
+2. Confronta la tua installazione con questo schema. Le cartelle `config` e `interop` vengono generate al primo avvio.
+
+```text
+Football Manager 27\
+├── fm.exe
+├── doorstop_config.ini
+├── version.dll
+├── dotnet\
+└── BepInEx\
+    ├── core\
+    ├── config\
+    ├── interop\
+    └── plugins\
+        └── YouthIntakeLive\
+            ├── ColorsDev.FM27.YouthIntakeLive.dll
+            ├── ZstdSharp.dll
+            ├── PreparaCarriera.bat
+            └── PreparaCarriera.ps1
+```
+
+3. All’avvio successivo cerca `Loading [Youth Intake Live 0.14.1]` in `BepInEx\LogOutput.log`. Questa riga conferma il caricamento del plugin. La copia della carriera viene attivata nei passaggi successivi. Non serve installare un ambiente di sviluppo.
 
 ## Prima attivazione di una carriera
 
@@ -27,7 +59,7 @@ Salva i progressi sulla copia con il nome registrato. Al prossimo avvio apri dir
 
 ### Autosalvataggio a tre file
 
-Puoi lasciare attiva la rotazione di FM. La partita già aperta resta attiva mentre FM salva. Quando ricarichi una carriera, Youth Intake Live 0.14.0 controlla il nome del file selezionato.
+Puoi lasciare attiva la rotazione di FM. La partita già aperta resta attiva mentre FM salva. Quando ricarichi una carriera, Youth Intake Live controlla il nome del file selezionato.
 
 | File scelto in Carica partita | Comportamento con la registrazione dell’esempio |
 | --- | --- |
@@ -66,6 +98,12 @@ Puoi scegliere un nome più breve o diverso da PowerShell nella cartella del pro
 .\PreparaCarriera.bat -Partita 'La mia carriera.fm' -NomeCopia 'Inter 2028'
 ```
 
+## Prima squadra e registrazione
+
+Se cerchi direttamente **Lazio Under 20**, il profilo si apre sulla giovanile. Nel menu del profilo, **Prima squadra** apre la rosa della Lazio. La stessa regola vale per le U18 e per le U23 presenti nel progetto.
+
+Se alleni la Lazio U20, apri **Rosa → Prima squadra → Registrazione** per gestire la lista della Primavera. Questa schermata segue la squadra che alleni, anche dopo aver visitato il profilo della Lazio.
+
 ## Due interventi annuali
 
 - **Marzo**. Inter, Milan, Atalanta e Juventus gestite dalla CPU ricevono la leva nelle U18. La società allenata da te, incluse le sue affiliate del progetto, viene esclusa. Durante la preparazione cambia temporaneamente l'ordine di U18 e U20. Il plugin ricontrolla le firme il 26 marzo e ripristina la gerarchia entro la prima pausa utile di aprile. Se usi Salva con nome, attendi prima `VERIFIED Restore` o `VERIFIED RestoreLate`.
@@ -84,3 +122,13 @@ Il limite riguarda solo Inter, Milan, Atalanta e Juventus quando il plugin inter
 Per sospendere crea un file vuoto `YouthIntakeLive.stop` in `BepInEx\config` e lascia il gioco fermo. Se marzo è in corso, attendi il ripristino confermato nel log prima di uscire o disattivare la copia. Conserva il file `.season` associato alla partita. Per disattivare la copia ai caricamenti successivi rimuovi il suo nome da `YouthIntakeLive.careers` a gioco chiuso. Rimuovi il file di stop se vuoi usare altre carriere. Le vecchie liste di prova restano separate.
 
 Se la vacanza si interrompe, controlla il log prima di proseguire. Se vedi un errore di ripristino, chiudi senza salvare e riapri la copia iniziale. La verifica immediata non garantisce la stabilità di tutte le carriere. Il plugin non modifica l'XML o l'FMF.
+
+## Se qualcosa non funziona
+
+| Sintomo | Controllo |
+|---|---|
+| Il gioco non arriva al menu | Chiudi FM e sposta la cartella `YouthIntakeLive` fuori da `plugins`. Prova il solo BepInEx. Su un’installazione nuova, per tornare all’avvio originale sposta fuori dalla cartella del gioco solo il caricatore che hai aggiunto. Se usavi già altre mod, ripristina la tua copia. |
+| Manca la voce del plugin nel registro | Controlla che la DLL compaia una volta sola sotto `BepInEx\plugins`, che le due DLL siano insieme e che FM sia stato riavviato. |
+| Il BAT segnala che l’esecuzione di script è disabilitata | Controlla di aver scaricato lo ZIP dalla release ufficiale. Se Windows lo contrassegna come file scaricato, dopo averne controllato provenienza e contenuto usa **Proprietà → Generale → Annulla blocco → Applica** sullo ZIP, se disponibile. Estrai di nuovo i file e avvia il BAT. Se il PC applica criteri aziendali, rivolgiti all’amministratore. |
+| Manca la copia nel menu | Scegli i salvataggi locali e verifica la cartella `games`. Attendi «Copia verificata» e riapri FM da Steam. |
+| Compare `CAREER inactive` | Verifica il nome registrato, l’assenza del suffisso di rotazione, la versione del gioco e le 37 società. Dopo un aggiornamento di FM aspetta la conferma di compatibilità prima di continuare con il plugin. |

@@ -1,4 +1,12 @@
-# Youth Intake Live 0.14.0 · Note per il rilascio
+# Youth Intake Live 0.14.1 · Note per il rilascio
+
+[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [Youth Intake Live 0.14.1 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/download/v0.14.1/Youth-Intake-Live-0.14.1-Windows-x64.zip) · [Fix92](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/Fix92)
+
+[Guida completa](https://github.com/Matt7046/fm27-youth-intake-live/blob/main/GUIDA-LOCALE.md) · [English setup](https://github.com/Matt7046/fm27-youth-intake-live/blob/main/SETUP-EN.md)
+
+## Navigazione nei profili delle società
+
+Nelle carriere YIL attive, **Prima squadra** apre la rosa senior anche se arrivi dalla ricerca diretta di una U18, U20 o U23. Il menu **Rosa → Prima squadra → Registrazione** continua a usare la squadra che alleni. Con la Lazio U20 trovi il campionato Primavera.
 
 ## Prima di partire in vacanza
 

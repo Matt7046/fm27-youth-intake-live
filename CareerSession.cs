@@ -30,6 +30,7 @@ public sealed partial class Plugin {
         careerHuman=liveHuman; careerSession=sessionId;
         checkRecovery=false;
         season.Career=mapping;
+        BindProfileTabs(found);
         season.Mode=Mode.Annual;
         holidayEnabled=julyTest=true;
         Log.LogInfo($"CAREER ready {day:yyyy-MM-dd} schools={found.Count} protected={season.Protection(selected)} unemployed={selected is null or <0} recovery={active!=null}.");

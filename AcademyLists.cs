@@ -3,7 +3,9 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 // Resolve the current database's indices afresh. Do not retain native addresses across loads.
 internal sealed partial class ClubLists {
     internal record Side(int Id,long Address);
-    internal sealed record School(Academy A,long Address,Dictionary<int,Side> Sides);
+    internal sealed record School(Academy A,long Address,Dictionary<int,Side> Sides) {
+        internal Dictionary<int,int> ProfileRows {get;init;}=new();
+    }
     long PersonTag => squadTag+0x530;
     internal Dictionary<int,School> Schools(bool recoverOrder=false,(int Club,int Team)? employer=null) {
         var wanted=Academy.All.ToDictionary(a=>a.Parent);
@@ -51,6 +53,7 @@ internal sealed partial class ClubLists {
         Check(L(b,0)==clubTag && I(b,12)==a.Parent && L(b,32)-L(b,24)==8 &&
             L(b,56)-L(b,48)==8*affiliates.Length,"Confirm academy for "+a.Name);
         var sides=new Dictionary<int,Side>();
+        var profiles=new Dictionary<int,int>();
         void Verify(long team,int uid) {
             var t=Read(team,56);
             Check(L(t,0)==teamTag && I(t,8)>0 && I(t,12)==uid,"Expected team "+uid);
@@ -58,6 +61,7 @@ internal sealed partial class ClubLists {
             Check(L(owner,0)==clubTag && I(owner,12)==uid && L(owner,32)-L(owner,24)>=8 &&
                 L(Read(L(owner,24),8),0)==team && (uid!=a.Parent || L(t,48)==club),"Invalid team owner");
             sides.Add(uid,new Side(I(t,8),team));
+            profiles.Add(uid,I(owner,8));
         }
         Verify(L(Read(L(b,24),8),0),a.Parent);
         var list=Read(L(b,48),8*affiliates.Length);
@@ -65,10 +69,10 @@ internal sealed partial class ClubLists {
         // Always return seats in B / U20 / U18 order for July.
         if (recoverOrder && a.U23>0 && I(Read(L(list,8),16),12)==a.U18) {
             Verify(L(list,0),a.U23); Verify(L(list,16),a.U20); Verify(L(list,8),a.U18);
-            return new School(a,club,sides);
+            return new School(a,club,sides){ProfileRows=profiles};
         }
         for(int i=0;i<affiliates.Length;i++) Verify(L(list,8*i),affiliates[i]);
-        return new School(a,club,sides);
+        return new School(a,club,sides){ProfileRows=profiles};
     }
     internal static DateTime ParseDate(int packed) {
         int y=packed>>16,n=packed&511;
