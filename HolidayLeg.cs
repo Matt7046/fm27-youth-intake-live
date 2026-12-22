@@ -6,7 +6,7 @@ internal enum HolidayTask { PrepareIntake, ReviewIntake, RestoreOrder, JulyPromo
 // current stop, keeping the manager's original return date across all legs.
 internal sealed record HolidayLeg(DateTime Started, DateTime Until, int Actor, int Session,
                                   int? Club, DateTime Stop, HolidayTask Task) {
-    internal const int MaximumYears=5;
+    internal const int MaximumYears=10;
     internal static HolidayLeg? Plan(DateTime day,DateTime until,int actor,int session,int? club,int managers,
                                      Season? season=null,bool july=true) {
         day=day.Date;

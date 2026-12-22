@@ -9,7 +9,8 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 internal sealed partial class ClubLists {
     sealed record Lineup(Side Team,long Begin,int Capacity,long[] Present,List<long> Final);
     sealed record Change(long At,long[] Old,long[] Next);
-    internal int ApplyJuly(DateTime date,Dictionary<int,School> schools,Promotion[] moves,Func<bool> idle) {
+    internal int ApplyJuly(DateTime date,Dictionary<int,School> schools,Promotion[] moves,Func<bool> idle,
+                           bool includeUnchangedYouth=false) {
         Check(Graduation.Due(date) && idle() && moves.Length>0,"July idle window");
         var before=schools.Values.SelectMany(Members).OrderBy(r=>r.Person).ToArray();
         Check(Graduation.Plan(date,before).SequenceEqual(moves),"July plan changed");
@@ -62,6 +63,29 @@ internal sealed partial class ClubLists {
                 changes.Add(new(link+16,new[]{from,from},new[]{to,to}));
             }
         }
+        // A newly loaded game can have less spare capacity than an uninterrupted
+        // season. First try only the squads that are changing, as before. If that
+        // fails, consider unchanged youth lists in the same participating schools.
+        // No other senior sides, no allocations and no partial set of promotions.
+        int required=buffers.Count;
+        if (includeUnchangedYouth && Shortfall(buffers.Values.Select(r=>r.Capacity).ToArray(),
+                      buffers.Values.Select(r=>r.Final.Count).ToArray())>=0) {
+            foreach(int parent in moves.Select(x=>x.Player.Parent).Distinct()) {
+                var school=schools[parent];
+                foreach(int uid in new[]{school.A.U18,school.A.U20,school.A.U23}) {
+                    if(uid<=0 || buffers.ContainsKey(uid))continue;
+                    var side=school.Sides[uid];
+                    var b=Read(side.Address,80);
+                    long begin=L(b,56),end=L(b,64),cap=L(b,72);
+                    if(L(b,0)!=teamTag || I(b,8)!=side.Id || I(b,12)!=uid ||
+                       begin<65536 || begin%8!=0 || end<=begin || cap<=end ||
+                       cap-begin>4096 || (end-begin)%8!=0 || (cap-begin)%8!=0)continue;
+                    var list=Words(begin,(int)((end-begin)/8));
+                    if(list.Length>256 || list.Any(x=>x==0) || list.Distinct().Count()!=list.Length)continue;
+                    buffers.Add(uid,new(side,begin,(int)((cap-begin)/8),list,list.ToList()));
+                }
+            }
+        }
         var rows=buffers.Values.ToArray();
         Check(players.Count==moves.Length,"July roster count");
         var outgoing=players.Values.Select(x=>x.Address).ToHashSet();
@@ -71,15 +95,27 @@ internal sealed partial class ClubLists {
             var retained=row.Present.Where(p=>!outgoing.Contains(p));
             Check(retained.Concat(incoming).SequenceEqual(row.Final),"Unexpected change to retained entries");
         }
-        int[] storage=ChooseStorage(rows.Select(x=>x.Capacity).ToArray(),rows.Select(x=>x.Final.Count).ToArray());
+        int[] sizes=rows.Select(x=>x.Capacity).ToArray(), needs=rows.Select(x=>x.Final.Count).ToArray();
+        int gap=Shortfall(sizes,needs);
+        if(gap>=0) {
+            int threshold=needs[gap];
+            int available=sizes.Count(n=>n>=threshold), requested=needs.Count(n=>n>=threshold);
+            int rank=Array.IndexOf(Enumerable.Range(0,rows.Length).OrderByDescending(i=>needs[i]).ToArray(),gap);
+            int best=sizes.OrderByDescending(n=>n).ElementAt(rank);
+            var club=schools.Values.Single(s=>s.Sides.Values.Contains(rows[gap].Team));
+            int uid=club.Sides.Single(s=>s.Value==rows[gap].Team).Key;
+            throw new InvalidOperationException($"July capacity at {club.A.Name} ({uid}): need {threshold}, available at rank {best}, short {threshold-best}. {requested} lists need at least {threshold}, {available} fit. No moves applied.");
+        }
+        int[] storage=ChooseStorage(sizes,needs);
         var blocks=rows.OrderBy(r=>r.Begin).ToArray();
         for(int i=1;i<blocks.Length;i++)
             Check(blocks[i-1].Begin+8L*blocks[i-1].Capacity<=blocks[i].Begin,"Overlapping July rosters");
         for(int i=0;i<rows.Length;i++) {
             var row=rows[i]; var data=rows[storage[i]];
+            if(i>=required && storage[i]==i)continue;
             Check(row.Final.Count<=data.Capacity && row.Final.Count<=256 &&
                 row.Final.Distinct().Count()==row.Final.Count,"Invalid final roster");
-            // Only buffers owned by the changing youth squads can be reused.
+            // Only buffers from the verified participating squads can be reused.
             // Keep each roster in order, and keep each whole allocation exactly once.
             int n=Math.Max(data.Present.Length,row.Final.Count);
             var prior=Words(data.Begin,n);
@@ -113,6 +149,18 @@ internal sealed partial class ClubLists {
         Check(L(assigned,0)==assignmentTag && L(assigned,8)==player+648 &&
             L(assigned,16)==team && L(assigned,24)==team,"Unverified youth assignment");
         return link;
+    }
+
+    // Sorted matching is a necessary and sufficient capacity test. Return the
+    // first unsatisfied roster index without modifying any live registration.
+    internal static int Shortfall(int[] sizes,int[] needs) {
+        Check(sizes.Length>0 && sizes.Length==needs.Length && sizes.All(v=>v>0) && needs.All(v=>v>=0),
+            "Invalid July lengths");
+        var available=sizes.OrderByDescending(x=>x).ToArray();
+        int rank=0;
+        foreach(int i in Enumerable.Range(0,needs.Length).OrderByDescending(i=>needs[i]))
+            if(needs[i]>available[rank++])return i;
+        return -1;
     }
 
     // Match the final sizes to existing buffers. First keep every buffer that

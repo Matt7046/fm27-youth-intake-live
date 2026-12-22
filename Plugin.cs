@@ -9,7 +9,7 @@ using Flags=FM.UI.ContinueManagerModule.ContinueFlowFlags;
 
 namespace ColorsDev.FM27.YouthIntakeLive;
 
-[BepInPlugin(Id,"Youth Intake Live","0.14.1")]
+[BepInPlugin(Id,"Youth Intake Live","0.16.0")]
 public sealed partial class Plugin : BasePlugin
 {
     const string Id="tech.colorsdev.fm27.youth-intake-live";
@@ -71,6 +71,10 @@ public sealed partial class Plugin : BasePlugin
                     ??throw new MissingMethodException("StartLoadingSave"),prefix:new HarmonyMethod(typeof(Plugin),nameof(Loading)));
             } catch(Exception e) { Log.LogWarning("Named start unavailable. Session mode only. "+e.Message); }
             WatchMovements(hooks);
+            try {
+                After(typeof(SaveGameHandlerModule),"SaveGameCallback",nameof(JuneSaveAs));
+                juneHooks=true;
+            } catch(Exception e) { Log.LogWarning("June save events unavailable. "+e.Message); }
             WatchHolidayOptions(hooks);
             WatchProfileTabs(hooks);
             try { After(typeof(ContinueManagerModule),"GoingOrReturningFromHolidayEvent",nameof(HolidayChange)); }
@@ -79,45 +83,46 @@ public sealed partial class Plugin : BasePlugin
         } catch(Exception e) { hooks.UnpatchSelf(); Log.LogError(e); }
     }
 
-    static bool Named(SI.Core.Record record,string name,bool localOnly=false,int depth=0) {
-        if (depth>1 || record==null || record.Count>128) return false;
+    static void CollectNames(SI.Core.Record record,List<string> names,int depth=0) {
+        if (depth>1 || record==null || record.Count>128) return;
         foreach (var item in record) {
             var value=item.Value;
             if (value==null) continue;
             string type=value.DataType?.FullName??"";
-            if (type=="System.String") {
-                string candidate=value.AsString()??"";
-                if(localOnly) {
-                    if(CareerMap.LocalName(name,candidate,Games)) return true;
-                    continue;
-                }
-                if (Cycle.MatchesFile(name,candidate) && (!Path.IsPathRooted(candidate) ||
-                    string.Equals(Path.GetDirectoryName(Path.GetFullPath(candidate)),Games,StringComparison.OrdinalIgnoreCase))) return true;
-            }
-            if (type=="SI.Core.Record" && Named(value.Get<SI.Core.Record>(),name,localOnly,depth+1)) return true;
+            if (type=="System.String") names.Add(value.AsString()??"");
+            if (type=="SI.Core.Record") CollectNames(value.Get<SI.Core.Record>(),names,depth+1);
         }
-        return false;
     }
     static void Loading(SI.Core.Record __0) {
         if (plugin is not {} p) return;
         p.Forget("Load requested");
         try {
-            var matches=new List<(string name,bool trial,bool career)>();
-            foreach (string config in new[]{TrialFile,AnnualFile,CareersFile}) {
+            var names=new List<string>();
+            CollectNames(__0,names);
+            var matches=new List<(string name,bool trial)>();
+            foreach (string config in new[]{TrialFile,AnnualFile}) {
                 if (!File.Exists(config)) continue;
-                foreach(string line in File.ReadLines(config).Take(config==CareersFile?128:16)) {
+                foreach(string line in File.ReadLines(config).Take(16)) {
                     string name=line.Trim();
-                    if (Cycle.MatchesFile(name,name) && Named(__0,name,config==CareersFile))
-                        matches.Add((name,config==TrialFile,config==CareersFile));
+                    if (Cycle.MatchesFile(name,name) && names.Any(candidate=>Cycle.MatchesFile(name,candidate) &&
+                        (!Path.IsPathRooted(candidate) ||
+                         string.Equals(Path.GetDirectoryName(Path.GetFullPath(candidate)),Games,StringComparison.OrdinalIgnoreCase))))
+                        matches.Add((name,config==TrialFile));
                 }
             }
-            if (matches.Count!=1) { p.Log.LogInfo("Unrecognised or ambiguous save. Monitor only."); return; }
-            var (file,pilot,explicitCareer)=matches.Single();
-            var info=SaveSummary.Load(Path.Combine(Games,file));
+            SaveRotation? rotation=File.Exists(CareersFile)
+                ? SaveRotation.Resolve(File.ReadLines(CareersFile).Take(128),names,Games) : null;
+            if (matches.Count+(rotation.HasValue?1:0)!=1) {
+                p.Log.LogInfo("Unrecognised or ambiguous save. Monitor only."); return;
+            }
+            var (file,pilot)=rotation is {} slot ? (slot.Registered,false) : matches.Single();
+            var info=rotation?.ReadSummary(Games) ?? SaveSummary.Load(Path.Combine(Games,file));
+            if (rotation is {} loaded) p.Log.LogInfo($"CAREER rotation slot={loaded.Slot} date={info.Date:yyyy-MM-dd}.");
             p.initial=info;
             p.pending=file;
             p.pendingTrial=pilot;
-            p.pendingCareer=explicitCareer;
+            p.pendingCareer=rotation.HasValue;
+            p.ArmJune(rotation);
             p.Log.LogInfo($"Local summary {info.Date:yyyy-MM-dd} club={info.Club} trial={pilot}. Waiting for live manager.");
         } catch(Exception e) { p.Warn("Cannot verify local save. Monitor only. "+e.Message); }
     }
@@ -204,6 +209,7 @@ public sealed partial class Plugin : BasePlugin
         } catch(Exception e) { p.Warn(e.Message); }
     }
     void Forget(string why) {
+        ClearJune();
         profileIndex=null;
         if (active!=null) Log.LogWarning("Previous test session ended while order was temporary. No further writes to old data.");
         inter=0; control=null; day=default; nextCheck=idleSince=0; attempts=0; active=null;
@@ -296,6 +302,11 @@ public sealed partial class Plugin : BasePlugin
             try { p.inTick=true; p.HolidayFrame(); p.ContinueBreak(); }
             catch(Exception e) { p.CancelBreak("holiday check failed"); p.Warn("Holiday check "+e.Message); }
             finally { p.inTick=false; }
+        }
+        if (p.juneSession && JuneReview.Due(p.day)) {
+            try {p.inTick=true; p.JuneTick();}
+            catch(Exception e) {p.juneFinished=p.day; p.Warn("JUNE stopped. "+e.Message);}
+            finally {p.inTick=false;}
         }
         bool july=p.julyTest && Graduation.Due(p.day) && p.active==null && !p.checkRecovery;
         if (!july && p.commands.Count>0 && p.day>new DateTime(p.day.Year,7,2)) {

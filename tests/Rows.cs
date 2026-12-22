@@ -8,11 +8,26 @@ internal static class Rows
         expect(CareerMap.ValidName(name) && CareerMap.ValidName("yil - Città.FM") &&
             !CareerMap.ValidName("Inter 2028.fm") && !CareerMap.ValidName("YIL - .fm") &&
             !CareerMap.ValidName(@"YIL - ..\Inter.fm"),"strict career filename");
-        expect(CareerMap.LocalName(name,root+@"\YIL - Inter 2028.fm",root) &&
-            CareerMap.LocalName(name,"YIL - Inter 2028",root) &&
-            !CareerMap.LocalName(name,root+@"\YIL - Inter 2028 (v02).fm",root) &&
-            !CareerMap.LocalName(name,@"D:\Other\YIL - Inter 2028.fm",root) &&
-            !CareerMap.LocalName(name,@"..\YIL - Inter 2028.fm",root),"career path and rotation isolation");
+        const string two="YIL - Inter 2028 (v02).fm", three="YIL - Inter 2028 (v03).fm";
+        SaveRotation? Find(params string[] values)=>SaveRotation.Resolve(new[]{name},values,root);
+        bool Refused(string[] registry,params string[] values) {
+            try {SaveRotation.Resolve(registry,values,root);return false;}
+            catch(InvalidDataException){return true;}
+        }
+        expect(Find(Path.Combine(root,name),"YIL - Inter 2028")==new SaveRotation(name,name,1),"registered slot one");
+        var second=Find("metadata",Path.Combine(root,two).Replace('\\','/'),"yil - inter 2028 (V02)");
+        expect(second==new SaveRotation(name,two,2) && Find(three)==new SaveRotation(name,three,3),
+            "FM rotates the selected file but retains one registered career");
+        foreach (var other in new[]{"Inter 2028.fm","YIL - Inter 2028 (v01).fm","YIL - Inter 2028 (v04).fm",
+            "YIL - Inter 2028 (v2).fm","YIL - Inter 2028 (v02) (v03).fm",two+".bak","YIL - Inter 20280.fm"})
+            expect(Find(other)==null,"unregistered file "+other);
+        expect(Refused(new[]{name},two,@"D:\Other\"+two) && Refused(new[]{name},@"..\"+name) &&
+            Refused(new[]{name},@"sub\"+three) && Refused(new[]{name},root+@"\..\"+three),"local games only");
+        expect(Refused(new[]{name},two,three) && Refused(new[]{name,name},two) &&
+            Refused(new[]{name,two},two),"ambiguous slots, duplicate or overlapping registrations");
+        expect(SaveRotation.Resolve(new[]{two},new[]{two},root)==new SaveRotation(two,two,1) &&
+            SaveRotation.Resolve(new[]{two},new[]{"YIL - Inter 2028 (v02) (v03).fm"},root)==null,
+            "legacy registration is exact");
         var schools=new Dictionary<int,ClubLists.School>();
         int index=80001;
         foreach(var a in Academy.All) {
@@ -69,6 +84,10 @@ internal static class Rows
         expect(leg.IntakeReady(season,day,1135) && !leg.IntakeReady(season,day,0),"dynamic protected club through holiday");
         var ticket=new Ticket(name,2029,1135,new[]{101,102});
         var original=Ticket.Decode(ticket.Encode(),name,2029,new[]{false,true,true,true});
+        expect(Ticket.Decode(ticket.Encode(),second.Value.Registered,2029,new[]{false,true,true,true})?.Excluded==1135 &&
+            Ticket.Decode(ticket.Encode(),second.Value.FileName,2029,new[]{false,true,true,true})==null &&
+            Ticket.Decode(ticket.Encode(),second.Value.Registered,2028,new[]{false,true,true,true})==null,
+            "March ticket follows the registered career and rejects a future season");
         expect(original?.Excluded==1135 && Ticket.Decode(ticket.Encode(),"YIL - Altro.fm",2029,
             new[]{false,true,true,true})==null,"recovery isolated by name and order");
         bool Fails() { try { Map();return false; } catch(InvalidDataException){return true;} }
@@ -79,7 +98,7 @@ internal static class Rows
         keep.Sides[inter.AllieviUid]=keep.Sides[inter.PrimaveraUid];
         expect(Fails(),"duplicate dynamic slots refused");
     }
-    internal static void VerifyJuly(Action<bool,string> expect,bool withoutB=false) {
+    internal static void VerifyJuly(Action<bool,string> expect,bool withoutB=false,bool coldLoad=false) {
         const int size=64000;
         var arena=Marshal.AllocHGlobal(size);
         long cursor=(long)arena;
@@ -105,7 +124,7 @@ internal static class Rows
                 if(uid==a.Parent)parent=club;
                 sides[uid]=new(id,t);
             }
-            Team(a.Parent,10,withoutB?4:1);
+            Team(a.Parent,10,withoutB && !coldLoad?4:1);
             if (!withoutB) Team(a.U23,20,4);
             Team(a.U20,30,1);Team(a.U18,40,4);
             var youth=Alloc(24);
@@ -126,6 +145,30 @@ internal static class Rows
                 return p;
             }
             Add(1,a.Parent,1998);
+            if(coldLoad) {
+                Add(2,a.U20,2007);
+                Add(3,a.U18,2010);
+                var pending=Graduation.Plan(date,reader.Members(school));
+                expect(pending.Length==1 && pending[0].Destination==a.Parent,"cold reload sole graduation");
+                long header=sides[a.U18].Address;
+                long upper=Get(header+72);
+                Set(header+72,Get(header+64));
+                var unchanged=Bytes();
+                expect(Refused(()=>reader.ApplyJuly(date,clubs,pending,()=>true,true)) &&
+                    unchanged.SequenceEqual(Bytes()),"cold reload insufficient capacity no writes");
+                Set(header+72,upper);
+                var prior=Bytes();
+                int step=0;
+                expect(Refused(()=>reader.ApplyJuly(date,clubs,pending,()=>true)) &&
+                    prior.SequenceEqual(Bytes()),"unchanged youth list requires pilot");
+                expect(Refused(()=>reader.ApplyJuly(date,clubs,pending,()=>++step<3,true)) &&
+                    prior.SequenceEqual(Bytes()),"cold reload rollback including unchanged youth list");
+                expect(reader.ApplyJuly(date,clubs,pending,()=>true,true)==2 &&
+                    reader.PersonList(sides[a.Parent]).SequenceEqual(new[]{1,2}) &&
+                    !reader.PersonList(sides[a.U20]).Any() &&
+                    reader.PersonList(sides[a.U18]).SequenceEqual(new[]{3}),"cold reload preserve unchanged U18");
+                return;
+            }
             if (withoutB) {
                 var grad=Add(2,a.U20,2007);
                 Add(3,a.U18,2009); Add(4,a.U18,2010);
@@ -205,7 +248,8 @@ internal static class Rows
                     var map=ClubLists.ChooseStorage(sizes,need);
                     valid=map.Distinct().Count()==n && map.Select((x,i)=>sizes[x]>=need[i]).All(x=>x);
                 });
-                if (rejected==feasible || feasible!=valid) throw new Exception("July allocation "+j);
+                if (rejected==feasible || feasible!=valid || (ClubLists.Shortfall(sizes,need)<0)!=feasible)
+                    throw new Exception("July allocation "+j);
             }
             expect(true,"1000 youth roster capacity combinations");
         } finally { Marshal.FreeHGlobal(arena); }

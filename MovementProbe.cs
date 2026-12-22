@@ -108,7 +108,7 @@ public sealed partial class Plugin {
                  Cycle.MatchesFile("TEST VACANZA INVERNO.fm",approved)));
             if (!Safe()) { Warn("JULY unemployed outside the idle local trial. No change.");return; }
             if (plan.Length==0) return;
-            int reassigned=db.ApplyJuly(today,schools,plan,Safe);
+            int reassigned=db.ApplyJuly(today,schools,plan,Safe,career && CareerMap.ValidName(approved));
             Log.LogInfo($"JULY idle roster update verified {plan.Length} players, {reassigned} resized squad lists. No FM requests.");
             commands.AddRange(plan);
             foreach(var move in plan) {

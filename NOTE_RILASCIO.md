@@ -1,8 +1,64 @@
-# Youth Intake Live 0.14.1 · Note per il rilascio
+# Youth Intake Live 0.16.0
 
-[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [Youth Intake Live 0.14.1 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/download/v0.14.1/Youth-Intake-Live-0.14.1-Windows-x64.zip) · [Fix92](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/Fix92)
+[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [V.0.94.0](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/V.0.94.0)
 
-[Guida completa](https://github.com/Matt7046/fm27-youth-intake-live/blob/main/GUIDA-LOCALE.md) · [English setup](https://github.com/Matt7046/fm27-youth-intake-live/blob/main/SETUP-EN.md)
+[Guida completa](GUIDA-LOCALE.md) · [English setup](SETUP-EN.md)
+
+## Contratti dal 1° giugno
+
+**Il plugin può svincolare giocatori delle società gestite dalla CPU.** La funzione è attiva nelle carriere registrate quando installi anche `YILReview.exe`. Se vuoi usare solo le altre funzioni, lascia questo file fuori dalla cartella del plugin a gioco chiuso. Conserva un salvataggio indipendente.
+
+Dal 1° giugno 2027 YIL usa il primo salvataggio locale utile di ciascuna stagione. Valgono **Salva partita** e gli autosalvataggi di FM con la frequenza e la rotazione che hai scelto. Non occorre salvare in un giorno preciso. YIL non ordina un salvataggio, non preme Continua e non aggiunge una sosta alla vacanza per le rescissioni. La lettura può richiedere alcune decine di secondi. Attendi che il gioco risponda. **Salva con nome** disattiva gli interventi sui contratti fino al caricamento di una copia registrata.
+
+Per esempio, dal 1° giugno 2027 al 31 maggio 2028 YIL controlla **una stagione**, la 2026/27. Se il primo salvataggio utile arriva a novembre, una presenza ufficiale successiva o un cambio di società nel frattempo escludono il giocatore. Un rinnovo nella stessa società non lo esclude. Serve una stagione documentata. Se la cronologia di inizio giugno è ancora incompleta, il primo salvataggio utile dal 30 giugno permette di verificare i casi rimasti senza ripetere le richieste già inviate.
+
+YIL legge i partecipanti ai campionati dal calendario della partita salvata. Sono comprese Serie A, B, C e D, Primavera 1 e 2 e Allievi, incluse le U23 iscritte ai campionati senior. I passaggi del 2 luglio restano limitati alle 37 società previste.
+
+**Inattività.** Per i giocatori di movimento la regola di base richiede una stagione intera a zero presenze ufficiali in tutte le squadre. Contano anche gli ingressi dalla panchina, i prestiti passati e le partite con le giovanili. Si considerano i campionati, le coppe e le competizioni continentali di club. Sono escluse amichevoli e nazionali.
+
+**Prime squadre di Serie A–D.** Si aggiungono due controlli per chi ha superato il limite della Primavera, calcolato come nei passaggi del 2 luglio. La categoria è quella del salvataggio. Sia l’abilità attuale (CA) sia il potenziale (PA) devono essere **strettamente inferiori** ai rispettivi limiti. Queste soglie sperimentali sono state calibrate su una carriera di prova.
+
+| Serie | CA / PA movimento | CA / PA portieri |
+|---|---:|---:|
+| A | 100 / 120 | 90 / 115 |
+| B | 85 / 105 | 75 / 100 |
+| C | 65 / 90 | 60 / 85 |
+| D | 50 / 70 | 45 / 65 |
+
+- Un giocatore di movimento può essere svincolato anche se ha giocato soltanto con Primavera o Allievi della stessa società nella stagione esaminata. Una presenza in prima squadra, U23 o altrove lo protegge. La regola di base per gli inattivi resta indipendente da CA e PA.
+- Un portiere deve aver totalizzato zero presenze ufficiali in tutte le squadre. YIL verifica che restino almeno tre altri portieri della prima squadra con contratto attivo e fuori prestito, dando precedenza a quelli con CA più alta. Se sono già tre o meno, non interviene.
+- Restano protetti i giocatori in prestito, tutto il club allenato dall’utente e i casi senza riscontri sufficienti. Per riconoscere una stagione intera si verifica la presenza nel club entro il 31 agosto della stagione esaminata. Le nuove leve di marzo non sono quindi valutate dopo pochi mesi.
+- YIL invia una richiesta al gioco dopo il salvataggio. Gli effetti si verificano nella partita in corso e vengono registrati al successivo salvataggio di FM. Se ricarichi la copia precedente, la ricevuta impedisce di inviare di nuovo le stesse richieste.
+
+Il lettore lavora in locale e include Python e FM Save 0.21.0. Il supporto alla build 27.2.1+2536568 è parziale. YIL verifica versione, carriera, data, allenatore e rose prima dell’invio. Conserva le copie di sicurezza delle verifiche e le ricevute in `BepInEx/config/YouthIntakeLive.June`. Prevedi spazio per una copia per verifica.
+
+## Contract review from 1 June
+
+**The plugin can release players at AI-managed clubs.** This feature runs on registered careers with `YILReview.exe` installed. To use the other features alone, leave that file out of the plugin folder while FM is closed. Keep an independent backup.
+
+Starting on 1 June 2027, YIL checks the first usable local save in each annual window. **Save Game** and normal FM autosaves both count, using your own interval and rotation. No specific save date is required. The review never invokes Save Game, presses Continue or adds a holiday stop. The read can take several seconds. Wait for FM to respond. **Save As** disables contract actions until you reload a registered copy.
+
+From 1 June 2027 through 31 May 2028, for example, the review covers **one season**, 2026/27. If the first usable save comes in November, a subsequent competitive appearance or a move to a new club protects the player. A renewal at the same club does not. The reader needs documented season data. Early June history can be incomplete. The first usable save from 30 June can then cover outstanding cases without repeating earlier requests.
+
+The saved calendar determines which teams are in Serie A, B, C and D, Primavera 1 and 2, and Allievi. This includes U23 sides playing in the senior divisions. The 2 July player moves still apply to the original 37 clubs.
+
+**Inactivity.** The standard rule covers outfield players with a full season of zero competitive appearances across all teams. Substitute appearances, past loans and youth teams count. YIL considers club leagues, cups and continental competitions. It excludes friendlies and international matches.
+
+**Serie A–D first teams.** Two additional checks apply to players over the Primavera age limit, calculated as for the 2 July moves. YIL uses the division at save time. Both current ability (CA) and potential ability (PA) must be **strictly below** their respective limits. These experimental thresholds were calibrated on a test career.
+
+| Serie | Outfield CA / PA | Goalkeeper CA / PA |
+|---|---:|---:|
+| A | 100 / 120 | 90 / 115 |
+| B | 85 / 105 | 75 / 100 |
+| C | 65 / 90 | 60 / 85 |
+| D | 50 / 70 | 45 / 65 |
+
+- An outfield player can also be released if all appearances in the reviewed season were with the same club’s Primavera or Allievi. Any first-team, U23 or other club appearance protects them. The original inactivity rule works independently of CA and PA.
+- A goalkeeper must have no competitive appearances anywhere. YIL checks that at least three other contracted first-team keepers who are not on loan remain, prioritising the highest CA. It skips this check when there are three or fewer.
+- Players on loan, everyone at your managed club and cases with insufficient evidence are protected. To count a full season, YIL checks that the player was already with the club by 31 August of the season in question. New March intake players are therefore spared in their first few months.
+- YIL submits a request after FM saves. Any changes occur in the running career and appear in the next FM save. Reloading an earlier copy does not replay the same requests.
+
+The local reader includes Python and FM Save 0.21.0. Reader support for build 27.2.1+2536568 is partial. YIL checks the version, career, date, manager and squads before dispatch. It keeps pre-action copies and receipts in `BepInEx/config/YouthIntakeLive.June`. Allow space for a backup per review.
 
 ## Navigazione nei profili delle società
 
@@ -10,7 +66,7 @@ Nelle carriere YIL attive, **Prima squadra** apre la rosa senior anche se arrivi
 
 ## Prima di partire in vacanza
 
-**Ogni vacanza può durare fino a cinque anni dalla partenza.** Seleziona **Rientro in data**. Dal 10 agosto 2026 puoi scegliere il 10 agosto 2031. Al rientro puoi programmare un’altra vacanza fino al 10 agosto 2036. Il plugin gestisce le operazioni di ogni stagione mantenendo la data finale.
+**Ogni vacanza può durare fino a dieci anni dalla partenza se la data è disponibile in FM.** Seleziona **Rientro in data**. Dal 10 agosto 2026 puoi scegliere il 10 agosto 2031. Al rientro puoi programmare un’altra vacanza fino al 10 agosto 2036. Il plugin gestisce le operazioni di ogni stagione mantenendo la data finale.
 
 ### Perché FM mostra una data di rientro diversa?
 
@@ -41,10 +97,10 @@ Con le DLL installate, crea una nuova partita con l’FMF attivo, salva in local
 
 Per continuare la carriera carica direttamente la copia. Eseguire di nuovo il BAT sullo stesso originale può sostituire i progressi della copia. La versione precedente viene conservata nella cartella `YIL Backup`.
 
-## Limite della prima versione con i salvataggi a rotazione
+## Novità nella rotazione a tre file
 
-Puoi lasciare attivo l’autosalvataggio a tre file. FM gestisce la rotazione e il plugin continua a funzionare nella partita aperta.
+Dopo la prima registrazione puoi caricare direttamente `YIL - Carriera Italia.fm`, `YIL - Carriera Italia (v02).fm` o `YIL - Carriera Italia (v03).fm`. Il plugin verifica i dati della versione scelta. Per i salvataggi durante lo scambio di marzo serve il registro compatibile della carriera. Il file originale resta escluso.
 
-**Quando ricarichi la carriera, scegli il file registrato dal BAT**, per esempio `YIL - Carriera Italia.fm`. Se apri direttamente una versione precedente `(v02)` o `(v03)`, oppure l’originale senza prefisso, restano disattivati sia la gestione della leva di marzo sia i passaggi del 2 luglio. Controlla la data del salvataggio prima di riprendere la partita.
+Il BAT impedisce di preparare una seconda volta una copia YIL e protegge le rotazioni esistenti dalla sostituzione. Usa il BAT una volta sola per ogni nuova carriera. Controlla la data e la riga `CAREER ready` nel log. Il caricamento dei tre file è da collaudare in gioco.
 
 Vedi la [guida completa](GUIDA-LOCALE.md) per compatibilità, installazione, gestione degli autosalvataggi e ripristino. La modalità da disoccupato è sperimentale.

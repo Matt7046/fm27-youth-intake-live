@@ -4,11 +4,12 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 internal sealed partial class ClubLists {
     internal record Side(int Id,long Address);
     internal sealed record School(Academy A,long Address,Dictionary<int,Side> Sides) {
+        internal bool Calendar {get;init;}
         internal Dictionary<int,int> ProfileRows {get;init;}=new();
     }
     long PersonTag => squadTag+0x530;
-    internal Dictionary<int,School> Schools(bool recoverOrder=false,(int Club,int Team)? employer=null) {
-        var wanted=Academy.All.ToDictionary(a=>a.Parent);
+    internal Dictionary<int,School> Schools(bool recoverOrder=false,(int Club,int Team)? employer=null,Dictionary<int,Academy>? calendar=null) {
+        var wanted=calendar??Academy.All.ToDictionary(a=>a.Parent);
         int outsideMatches=0;
         var found=new Dictionary<int,School>();
         var pattern=BitConverter.GetBytes(clubTag);
@@ -36,7 +37,7 @@ internal sealed partial class ClubLists {
                     }
                     if (!wanted.TryGetValue(uid,out var academy)) continue;
                     School school;
-                    try { school=Resolve(academy,x+i,recoverOrder); }
+                    try { school=Resolve(academy,x+i,recoverOrder,calendar!=null); }
                     catch(InvalidOperationException) { continue; }
                     Check(found.TryAdd(uid,school),"Ambiguous academy "+academy.Name);
                 }
@@ -47,11 +48,13 @@ internal sealed partial class ClubLists {
             ==found.Values.Sum(s=>s.Sides.Count),"Invalid academy references");
         return found;
     }
-    School Resolve(Academy a,long club,bool recoverOrder=false) {
+    School Resolve(Academy a,long club,bool recoverOrder=false,bool calendar=false) {
         var b=Read(club,72);
         int[] affiliates=a.U23>0 ? new[]{a.U23,a.U20,a.U18}:new[]{a.U20,a.U18};
-        Check(L(b,0)==clubTag && I(b,12)==a.Parent && L(b,32)-L(b,24)==8 &&
-            L(b,56)-L(b,48)==8*affiliates.Length,"Confirm academy for "+a.Name);
+        var span=L(b,56)-L(b,48);
+        Check(L(b,0)==clubTag && I(b,12)==a.Parent &&
+            (calendar ? L(b,32)-L(b,24)>=8 && span is >=0 and <=256 && span%8==0 :
+                L(b,32)-L(b,24)==8 && span==8*affiliates.Length),"Confirm academy for "+a.Name);
         var sides=new Dictionary<int,Side>();
         var profiles=new Dictionary<int,int>();
         void Verify(long team,int uid) {
@@ -64,6 +67,21 @@ internal sealed partial class ClubLists {
             profiles.Add(uid,I(owner,8));
         }
         Verify(L(Read(L(b,24),8),0),a.Parent);
+        if (calendar) {
+            // Validate the requested subset only. Some Serie D clubs have
+            // internal reserves or no separate U18. Never infer a slot by order.
+            var needed=affiliates.Where(id=>id>0).ToHashSet();
+            if (needed.Count>0 && span>0) {
+                var links=Read(L(b,48),(int)span);
+                for(int i=0;i<span;i+=8) {
+                    var team=L(links,i);
+                    int id=I(Read(team,16),12);
+                    if (needed.Remove(id))Verify(team,id);
+                }
+            }
+            Check(needed.Count==0,"Missing calendar affiliate");
+            return new School(a,club,sides){ProfileRows=profiles,Calendar=true};
+        }
         var list=Read(L(b,48),8*affiliates.Length);
         // Accept an existing March swap only when loading a career with a ticket.
         // Always return seats in B / U20 / U18 order for July.
@@ -80,7 +98,7 @@ internal sealed partial class ClubLists {
         return new DateTime(y,1,1).AddDays(n-1);
     }
     internal Registration[] Members(School school) {
-        var current=Resolve(school.A,school.Address);
+        var current=Resolve(school.A,school.Address,calendar:school.Calendar);
         Check(current.Sides.All(kv=>school.Sides[kv.Key]==kv.Value),"Team indices changed");
         var players=new List<Registration>();
         foreach(var (uid,side) in current.Sides) {

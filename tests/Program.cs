@@ -1,4 +1,82 @@
 using ColorsDev.FM27.YouthIntakeLive;
+if (args.Length==7 && args[0]=="--reader") {
+    var file=new FileInfo(args[1]);
+    var summary=SaveSummary.Load(file.FullName,out var identity);
+    SaveSummary.Load(args[6],out var baseline);
+    if(identity!=baseline)throw new Exception("Different careers");
+    string family=ReviewRun.Family(file.Name,identity);
+    using var run=new ReviewRun(args[2],args[3],Path.Combine(args[4],family),file.FullName,
+        summary.Date,identity,summary.Club);
+    long started=Environment.TickCount64;
+    while(run.Pending && Environment.TickCount64-started<165000)Thread.Sleep(250);
+    var rows=run.Result();
+    var reference=JuneReview.Read(args[5],summary.Date,run.Hash);
+    var expected=reference.ToHashSet();
+    var extra=rows.Count(x=>!expected.Contains(x));
+    var skipped=expected.Except(rows).Count();
+    Console.WriteLine($"{summary.Date:yyyy-MM-dd} qualified={rows.Length} extra={extra} skipped={skipped}");
+    if(extra+skipped!=0)throw new Exception("Differences from audited log");
+    return;
+}
+if (args.Length==3 && args[0]=="--june") {
+    var file=new FileInfo(args[1]);
+    var date=DateTime.ParseExact(Path.GetFileNameWithoutExtension(file.Name),"yyyyMMdd",null);
+    var reviewBatch=JuneReview.Read(file.FullName,date,args[2].ToUpperInvariant());
+    var pool=reviewBatch.Where(p=>Academy.All.Any(a=>JuneReview.Eligible(date,p,a,-1))).ToArray();
+    if(pool.GroupBy(x=>x.Id).Any(x=>x.Count()!=1))throw new Exception("Duplicate player");
+    foreach(var a in Academy.All)
+        if(pool.Any(p=>p.Parent==a.Parent && JuneReview.Eligible(date,p,a,a.Parent)))throw new Exception("Human club");
+    var summary=pool.GroupBy(x=>x.Current==x.Parent?"A":Academy.All.Any(a=>a.U20==x.Current)?"U20":Academy.All.Any(a=>a.U18==x.Current)?"U18":"U23");
+    File.WriteAllLines(file.FullName+".ids",pool.Select(x=>x.Id.ToString()));
+    Console.WriteLine($"{date:yyyy-MM-dd} reviewed={reviewBatch.Length} candidates={pool.Length} "+string.Join(" ",summary.Select(x=>x.Key+"="+x.Count())));
+    return;
+}
+if (args.Length==3 && args[0]=="--rotation") {
+    var file=new FileInfo(args[1]);
+    var registry=File.ReadAllLines(args[2]);
+    string root=file.DirectoryName!;
+    string stem=Path.GetFileNameWithoutExtension(file.Name);
+    for(int i=1;i<=3;i++) {
+        string path=Path.Combine(root,i==1?file.Name:$"{stem} (v0{i}).fm");
+        var slot=SaveRotation.Resolve(registry,new[]{path,Path.GetFileNameWithoutExtension(path)},root)
+            ?? throw new Exception("Unregistered slot "+i);
+        var summary=slot.ReadSummary(root);
+        if (slot.Registered!=file.Name || slot.FileName!=Path.GetFileName(path) || slot.Slot!=i ||
+            summary!=SaveSummary.Load(path)) throw new Exception("Wrong summary for slot "+i);
+        Console.WriteLine($"Verified slot={i} date={summary.Date:yyyy-MM-dd} club={summary.Club}");
+    }
+    // Work on small local copies of the headers only. Never write into games.
+    string scratch=Path.Combine(Path.GetTempPath(),"yil-slot-"+Guid.NewGuid().ToString("N"));
+    string slotFile=Path.Combine(scratch,stem+" (v03).fm");
+    string mainFile=Path.Combine(scratch,file.Name);
+    Directory.CreateDirectory(scratch);
+    try {
+        void CopyHeader(string output) {
+            using var input=File.OpenRead(Path.Combine(root,Path.GetFileName(output)));
+            using var copy=new FileStream(output,FileMode.CreateNew);
+            byte[] data=new byte[512*1024];
+            input.ReadExactly(data);
+            copy.Write(data);
+        }
+        CopyHeader(slotFile);
+        var third=SaveRotation.Resolve(registry,new[]{slotFile},scratch) ?? throw new Exception("Slot not found");
+        if (third.ReadSummary(scratch)!=SaveSummary.Load(Path.Combine(root,third.FileName)))
+            throw new Exception("Slot requires the main save");
+        CopyHeader(mainFile);
+        File.WriteAllBytes(slotFile,new byte[]{0,1,2});
+        try {third.ReadSummary(scratch);throw new Exception("Corrupt slot accepted");}
+        catch(InvalidDataException){}
+        File.Delete(slotFile);
+        try {third.ReadSummary(scratch);throw new Exception("Missing slot accepted");}
+        catch(FileNotFoundException){}
+        Console.WriteLine("Verified independent slot and no fallback for missing/corrupt save.");
+    } finally {
+        File.Delete(slotFile);
+        File.Delete(mainFile);
+        Directory.Delete(scratch);
+    }
+    return;
+}
 if (args.Length==2 && args[0]=="--july") {
     var lines=File.ReadLines(args[1]).Select(s=>s.Split('\t')).ToArray();
     DateTime Parse(string v)=>v==""?default:DateTime.ParseExact(v,"yyyy-MM-dd",null);
@@ -373,7 +451,9 @@ Rows.Verify(368,Confirm);
 Rows.Verify(-368,Confirm);
 Rows.VerifyJuly(Confirm);
 Rows.VerifyJuly(Confirm,true);
+Rows.VerifyJuly(Confirm,true,true);
 Rows.VerifyCareer(Confirm);
+JuneChecks.Verify(Confirm);
 Console.WriteLine($"{n} tests passed");
 
 static void VerifyExtendedSeasons(Action<bool,string> expect) {
@@ -384,14 +464,15 @@ static void VerifyExtendedSeasons(Action<bool,string> expect) {
         RunHoliday(start,until,season);
         RunHoliday(until,until.AddYears(5),season);
         RunHoliday(until,until.AddYears(5),new Season{Mode=Mode.Annual});
+        RunHoliday(start,start.AddYears(10),new Season{Mode=Mode.Annual});
         var split=new Season{Mode=Mode.Annual};
         RunHoliday(start,new DateTime(2031,1,10),split);
         RunHoliday(new DateTime(2031,1,10),until,split);
 
         void RunHoliday(DateTime first, DateTime target, Season state) {
             var current=first;
-            expect(HolidayLeg.Plan(first,first.AddYears(5).AddDays(1),345,8,club,1,state,true)==null,
-                   "reject more than five calendar years from "+first);
+            expect(HolidayLeg.Plan(first,first.AddYears(10).AddDays(1),345,8,club,1,state,true)==null,
+                   "reject more than ten calendar years from "+first);
             var due=new List<(DateTime When,HolidayTask Task)>();
             for (int year=first.Year;year<=target.Year;year++) {
                 due.Add((new(year,3,4),HolidayTask.PrepareIntake));
@@ -402,11 +483,11 @@ static void VerifyExtendedSeasons(Action<bool,string> expect) {
             foreach(var (date,task) in due.Where(d=>d.When>first && d.When<target)) {
                 var leg=HolidayLeg.Plan(current,target,345,8,club,1,state,true)!;
                 expect(leg!=null && leg.Started==current && leg.Until==target && leg.Stop==date && leg.Task==task,
-                    "five-year holiday stop "+date);
+                    "holiday stop "+date);
                 int protect=state.Protection(club);
                 if(task==HolidayTask.PrepareIntake) state.Started(date.Year,protect);
                 if(task==HolidayTask.RestoreOrder || task==HolidayTask.ReviewIntake && !lateRestore) state.Restored();
-                bool done=task==HolidayTask.JulyPromotions ? !state.Active && state.CompletedYear==date.Year :
+                bool done=task is HolidayTask.JulyPromotions ? !state.Active && state.CompletedYear==date.Year :
                     leg!.IntakeReady(state,date,state.Active?protect:null);
                 expect(done && leg!.TryResume(date,345,8,club,1,true,true,done) &&
                     !leg.TryResume(date,345,8,club,1,true,true,done),"only one restart "+date);
@@ -419,9 +500,9 @@ static void VerifyExtendedSeasons(Action<bool,string> expect) {
     }
     var fresh=new Season{Mode=Mode.Annual};
     var leap=new DateTime(2028,2,29);
-    expect(HolidayLeg.Plan(start,until.AddDays(1),345,8,null,1,fresh)==null &&
-        HolidayLeg.Plan(leap,new(2033,2,28),345,8,null,1,fresh)?.Stop==new DateTime(2028,3,4) &&
-        HolidayLeg.Plan(leap,new(2033,3,1),345,8,null,1,fresh)==null,"five calendar years including leap day");
+    expect(HolidayLeg.Plan(start,start.AddYears(10).AddDays(1),345,8,null,1,fresh)==null &&
+        HolidayLeg.Plan(leap,new(2038,2,28),345,8,null,1,fresh)?.Stop==new DateTime(2028,3,4) &&
+        HolidayLeg.Plan(leap,new(2038,3,1),345,8,null,1,fresh)==null,"ten calendar years including leap day");
     foreach (var a in Academy.All) {
         var date=new DateTime(2027,7,2);
         var limit=Graduation.PrimaveraFrom(date.Year);

@@ -35,6 +35,9 @@ if (!$Partita) {
 }
 if ($Partita -eq [IO.Path]::GetFileName($Partita)) { $Partita=Join-Path $folder $Partita }
 $source=Get-Item -LiteralPath $Partita
+if ($source.BaseName -like 'YIL - *') {
+    throw 'Copia YIL. Aprire direttamente la versione desiderata in FM. Per una nuova carriera scegliere il file originale.'
+}
 if ($source.PSIsContainer -or $source.DirectoryName -ne $folder -or $source.Extension -ne '.fm' -or
     ($source.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $source.Length -lt 30) {
     throw 'Scegliere una partita .fm locale nella cartella games.'
@@ -48,9 +51,13 @@ try {
 } finally { $stream.Dispose() }
 if (!$NomeCopia) { $NomeCopia=$source.BaseName }
 $NomeCopia=$NomeCopia.Trim()
+if ($NomeCopia -match ' \(v[0-9]{2}\)$') {
+    throw 'Suffisso riservato alla rotazione. Scegliere il file principale o specificare -NomeCopia senza suffisso.'
+}
 if (!$NomeCopia -or $NomeCopia.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0 -or
     $NomeCopia.EndsWith('.fm',[StringComparison]::OrdinalIgnoreCase)) {throw 'Usare un nome semplice senza estensione.'}
 $name="YIL - $NomeCopia.fm"
+$rotated=@("YIL - $NomeCopia (v02).fm","YIL - $NomeCopia (v03).fm")
 $dest=Join-Path $folder $name
 $registry=Join-Path $config 'YouthIntakeLive.careers'
 if ($name.Length -gt 150 -or $dest.Length -gt 245) {throw 'Scegliere un nome piu breve con -NomeCopia.'}
@@ -59,6 +66,9 @@ $registered=$false
 foreach ($file in @($registry,(Join-Path $config 'YouthIntakeLive.trial'),(Join-Path $config 'YouthIntakeLive.annual'))) {
     if (Test-Path -LiteralPath $file) {
         $names=[IO.File]::ReadAllLines($file)
+        if ($names | Where-Object {$rotated -contains $_.Trim()}) {
+            throw 'Una versione della rotazione ha gia una registrazione separata. Usare un nome diverso.'
+        }
         $count=@($names | Where-Object {$_.Trim() -eq $name}).Count
         if ($file -ne $registry -and $count) {throw 'Nome riservato da una vecchia prova. Usare un altro nome.'}
         if ($count -gt 1) {throw 'Registrazione duplicata. Controllare YouthIntakeLive.careers.'}
@@ -76,9 +86,16 @@ if ($old) {
     }
 }
 $ticket="$registry.$name.season"
-if ($Controlla) { Write-Output "Controllo completato. Copia prevista $dest"; return }
 $hash=(Get-FileHash -LiteralPath $source.FullName -Algorithm SHA256).Hash
 $same=$old -and (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -eq $hash
+if (!$registered -or !$same) {
+    foreach ($sibling in $rotated) {
+        if (Test-Path -LiteralPath (Join-Path $folder $sibling)) {
+            throw 'Esiste gia una rotazione con questo nome. Caricarla da FM oppure usare -NomeCopia con un nome libero.'
+        }
+    }
+}
+if ($Controlla) { Write-Output "Controllo completato. Copia prevista $dest"; return }
 if (!$same) {
     $hasTicket=Test-Path -LiteralPath $ticket -PathType Leaf
     if ($hasTicket -and (Get-Process -Name fm -ErrorAction SilentlyContinue)) {

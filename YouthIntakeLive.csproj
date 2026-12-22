@@ -6,12 +6,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ColorsDev.FM27.YouthIntakeLive</AssemblyName>
-    <Version>0.14.1</Version>
+    <Version>0.16.0</Version>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <Lib>D:\FM27\BepInEx</Lib>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
+    <AssemblyMetadata Include="YILReviewSHA256" Value="$(ReviewSHA)" />
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
     <Reference Include="BepInEx.Core"><HintPath>$(Lib)\core\BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="BepInEx.Unity.IL2CPP"><HintPath>$(Lib)\core\BepInEx.Unity.IL2CPP.dll</HintPath><Private>false</Private></Reference>
@@ -23,6 +24,7 @@
     <Reference Include="SI.Core"><HintPath>$(Lib)\interop\SI.Core.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="SI.Interop"><HintPath>$(Lib)\interop\SI.Interop.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="SI.Bindable.Reference.Core"><HintPath>$(Lib)\interop\SI.Bindable.Reference.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.InputSystem"><HintPath>$(Lib)\interop\Unity.InputSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(Lib)\interop\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UIElementsModule"><HintPath>$(Lib)\interop\UnityEngine.UIElementsModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Unity.Addressables"><HintPath>$(Lib)\interop\Unity.Addressables.dll</HintPath><Private>false</Private></Reference>

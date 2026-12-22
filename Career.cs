@@ -1,6 +1,6 @@
 namespace ColorsDev.FM27.YouthIntakeLive;
 
-// Only copies explicitly named by the local operator can use career mode.
+// Only registered careers and their local FM three-file rotation can use career mode.
 internal sealed class CareerMap {
     internal const string Prefix="YIL - ";
     readonly Dictionary<int,int> teams;
@@ -10,12 +10,6 @@ internal sealed class CareerMap {
         name.EndsWith(".fm",StringComparison.OrdinalIgnoreCase) && name.Length>Prefix.Length+3 &&
         !string.IsNullOrWhiteSpace(name[Prefix.Length..^3]) &&
         name.IndexOfAny(Path.GetInvalidFileNameChars())<0 && !name.Contains('/') && !name.Contains('\\');
-    internal static bool LocalName(string name,string candidate,string games) {
-        if (!ValidName(name) || !Cycle.MatchesFile(name,candidate)) return false;
-        if (candidate==Path.GetFileName(candidate)) return true;
-        return Path.IsPathFullyQualified(candidate) &&
-            string.Equals(Path.GetDirectoryName(Path.GetFullPath(candidate)),games,StringComparison.OrdinalIgnoreCase);
-    }
     internal static (int Club,int Team)? Outside(SaveSummary summary,int? team) {
         int club=summary.Club;
         if (club<=0 || team is not >0 || Academy.All.Any(a=>a.Parent==club || a.U23==club ||

@@ -2,7 +2,9 @@
 
 [Italiano](GUIDA-LOCALE.md) · [English setup](SETUP-EN.md) · [Note di rilascio](NOTE_RILASCIO.md)
 
-**Youth Intake Live 0.14.1** is an optional Windows plugin for [Italian Youth Revolution](https://github.com/Matt7046/fm27-italian-youth-revolution). The editor file defines the competitions and the teams. The plugin handles two seasonal changes and fixes the **First Team** tab on club profiles.
+**Youth Intake Live 0.16.0** is an optional Windows plugin for [Italian Youth Revolution](https://github.com/Matt7046/fm27-italian-youth-revolution). The editor file defines the competitions and the teams. The plugin handles three seasonal changes and fixes the **First Team** tab on club profiles.
+
+[Collaudo quinquennale / Five-season test](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.94.0/TEST-2026-2031.md)
 
 ## Version and Fix numbering
 
@@ -17,45 +19,59 @@ When you search for a youth club, **First Team** opens the parent club’s senio
 | When | What changes | Clubs |
 |---|---|---|
 | March | New intake players join the U18s. | AI-managed Inter, Milan, Atalanta and Juventus. The club you manage is excluded. |
+| First usable save from 1 June | With `YILReview.exe`, review inactivity and apply additional division-specific CA/PA checks to overage first-team players and goalkeepers. | AI teams in Serie A–D, Primavera 1–2 and Allievi. Keep at least three senior goalkeepers. Protect loanees and your entire club. |
 | 2 July | Players who outgrow the U18s move to the U20s if eligible. Players who outgrow the U20s move to the U23s where available or the first team at the other 33 clubs. | All 37 academies, including yours. |
 
 The March change temporarily prevents the affected U20s from calling up U18 players, usually between 4 and 26 March. It can extend into early April. After the July move FM can reassign players. Squad changes with an unemployed manager are experimental. Keep an independent backup.
 
+**Normal manual saves and autosaves both work.** Contract checks add no holiday stop. Read the [contract rules and backup policy](SETUP-EN.md#contract-review-from-1-june) before enabling the reader.
+
 ## Download for Windows x64
 
-[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [Youth Intake Live 0.14.1 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/download/v0.14.1/Youth-Intake-Live-0.14.1-Windows-x64.zip) · [Fix92](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/Fix92)
+[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [Youth Intake Live 0.16.0 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/download/v0.16.0/Youth-Intake-Live-0.16.0-Windows-x64.zip) · [V.0.94.0](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/V.0.94.0)
 
 [Step-by-step installation in English](SETUP-EN.md) · [Installazione passo per passo in italiano](GUIDA-LOCALE.md)
 
 ## Installation
 
 1. Get the editor data from the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3847441908) or the [mod releases](https://github.com/Matt7046/fm27-italian-youth-revolution/releases). Install [BepInEx 6 IL2CPP x64](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) following the [FM27 setup guide](SETUP-EN.md), then install the separate plugin ZIP.
-2. Start a career with the FMF enabled, save locally, then exit FM completely.
+2. Start a career with the FMF enabled and save it locally. **Exit Football Manager completely** and wait for Steam to show **Play** again.
 3. Run `PreparaCarriera.bat` once on your original save. Wait for **Copia verificata**.
-4. Restart FM from Steam. Use **Load Game** to open the registered file starting with `YIL - `. Look for `CAREER ready` and `schools=37` in the BepInEx log.
+4. Restart FM from Steam. Use **Load Game** to open the registered `YIL - ` save first. Before going on holiday, check the BepInEx log for `CAREER ready` and `schools=37`.
 
-**When continuing**, load the same registered filename. Loading the original or the rotated `(v02)` or `(v03)` copies leaves the plugin inactive. Running the BAT again on the original can replace your progressed copy.
+**When continuing with 0.16.0**, use Load Game to open the registered file or its local `(v02)` or `(v03)` copy. FM manages the rotation. Check the in-game date and confirm `CAREER ready` in the log. The original remains outside the plugin. Run the BAT only once per career.
 
-For a holiday choose a specific return date up to five years from departure. FM can show the next intermediate stop. Allow the plugin to resume automatically. If you interrupt the trip, select a new return date when you leave again.
+For a holiday choose a specific return date within ten years of departure, subject to the dates allowed by FM. FM can show the next intermediate stop. Allow the plugin to resume automatically. If you interrupt the trip, select a new return date when you leave again.
 
 ## Uso in italiano
 
-Usa l’FMF di [Italian Youth Revolution](https://colorsdev.tech/fm27-italian-youth-revolution/) e installa il plugin separatamente. Crea la carriera, salva in locale e chiudi il gioco. Apri `PreparaCarriera.bat` sull’originale. Riapri FM27 e scegli da **Carica partita** la copia registrata con il prefisso `YIL - `. Per proseguire usa sempre lo stesso nome, senza suffisso di rotazione.
+Usa l’FMF di [Italian Youth Revolution](https://colorsdev.tech/fm27-italian-youth-revolution/) e installa il plugin separatamente. Crea la carriera e salva in locale. **Chiudi completamente Football Manager** con **Esci dal gioco** e attendi che Steam mostri **Gioca**. A gioco chiuso, apri `PreparaCarriera.bat` e seleziona l’originale.
 
-Ogni vacanza con **Rientro in data** può durare fino a cinque anni. Le soste intermedie servono a gestire la leva e i passaggi tra le rose. Il gioco può mostrare la prossima sosta al posto della data finale. Attendi la ripartenza automatica.
+Dopo «Copia verificata», riapri FM27 e scegli subito la copia `YIL - ` da **Carica partita**, senza aprire prima altre carriere. Prima di andare in vacanza, controlla che il log di BepInEx riporti `CAREER ready` e `schools=37`. Con la 0.16.0 puoi caricare anche le copie locali `(v02)` e `(v03)` della stessa carriera.
+
+Ogni vacanza con **Rientro in data** può durare fino a dieci anni, nei limiti del calendario di FM. Le soste intermedie servono a gestire la leva e i passaggi tra le rose. Il gioco può mostrare la prossima sosta al posto della data finale. Attendi la ripartenza automatica.
 
 Durante la leva l’U20 delle quattro società gestite dal plugin per la CPU perde temporaneamente il comando per prelevare giocatori dall’U18. A luglio i passaggi riguardano anche la squadra che alleni. Le successive decisioni di FM possono cambiare di nuovo le rose. Consulta la [guida completa](GUIDA-LOCALE.md) prima di iniziare.
+
+**Dal 1° giugno vale il primo salvataggio utile**, anche automatico. `YILReview.exe` può svincolare i giocatori delle società CPU dopo una stagione intera senza presenze ufficiali in nessuna squadra. Il controllo riguarda Serie A, B, C e D, Primavera 1 e 2 e Allievi. In prima squadra sono possibili anche svincoli di fuori età con sole presenze giovanili e portieri inattivi, con soglie CA e PA per categoria. Restano almeno tre portieri nelle rose interessate. Prestiti e tutto il club allenato da te sono protetti. Leggi le [regole e le istruzioni sulle copie di sicurezza](GUIDA-LOCALE.md#contratti-dal-1-giugno).
 
 ## Building the plugin
 
 The supported test environment is FM27 `27.2.1+2536568` with BepInEx 6 IL2CPP x64 build 785. Use the .NET 8 SDK. The plugin targets .NET 6. Launch the matching game once with BepInEx installed to generate its local interop assemblies. Pass your BepInEx folder with `-p:Lib` if you use a custom Steam library.
 
 ```powershell
-dotnet build YouthIntakeLive.csproj -c Release "-p:Lib=C:\Games\Football Manager 27\BepInEx"
+python -m pip install -r tools/requirements-build.txt
+python -m PyInstaller --clean --noconfirm --onefile --name YILReview --add-data "Graduation.cs:." --collect-data fmsave --copy-metadata fmsave --exclude-module tkinter --exclude-module pandas --exclude-module polars tools/roster_review.py
+$sha = (Get-FileHash .\dist\YILReview.exe).Hash
+dotnet build YouthIntakeLive.csproj -c Release "-p:ReviewSHA=$sha" "-p:Lib=C:\Games\Football Manager 27\BepInEx"
+python -B tests/test_june.py
+python -B tests/test_squads.py
 dotnet run --project tests -c Release
 .\tests\PreparaCarriera.Tests.ps1
 ```
 
-The test project uses synthetic fixtures. It covers the season calendar, successive five-year holidays, age cutoffs, squad lists, recovery and career selection. The preparation tests use temporary files. Actual in-game results depend on the enabled database and the career.
+Use a clean Python 3.12 x64 build environment for the reader. Ship the exact EXE alongside the DLL. If it is absent or its SHA-256 differs, the June check stays off. End users do not need Python.
+
+The test project uses synthetic fixtures. It covers the season calendar, two five-year holidays and a single ten-year itinerary, age cutoffs, squad lists, recovery and career selection. The preparation tests use temporary files. Actual in-game results depend on the enabled database and the career.
 
 ZstdSharp.Port 0.8.8 is distributed under the [MIT license](ZstdSharp-LICENSE.txt).

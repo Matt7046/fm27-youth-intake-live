@@ -2,6 +2,11 @@ bin/
 obj/
 .vs/
 .idea/
+__pycache__/
+*.pyc
+*.spec
+dist/
+build/
 *.user
 *.fm
 *.fmf

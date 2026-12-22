@@ -12,7 +12,8 @@ internal sealed record SaveSummary(DateTime Date,int Club)
 {
     internal const string Build="27.2.1+2536568";
     internal bool Unemployed=>Club==-1;
-    internal static SaveSummary Load(string path) {
+    internal static SaveSummary Load(string path) => Load(path,out _);
+    internal static SaveSummary Load(string path,out string identity) {
         const int cap=512*1024;
         using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
         byte[] head=new byte[(int)Math.Min(cap,stream.Length)];
@@ -22,9 +23,11 @@ internal sealed record SaveSummary(DateTime Date,int Club)
             if (amount==0) throw new EndOfStreamException();
             read+=amount;
         }
-        return FromFrames(head);
+        return FromFrames(head,out identity);
     }
-    internal static SaveSummary FromFrames(ReadOnlySpan<byte> file) {
+    internal static SaveSummary FromFrames(ReadOnlySpan<byte> file) => FromFrames(file,out _);
+    static SaveSummary FromFrames(ReadOnlySpan<byte> file,out string identity) {
+        identity="";
         if (file.Length<30 || !file.StartsWith(new byte[]{2,1,102,109,102,46,8,0,0}))
             throw new InvalidDataException("FM27 container");
         using var decoder=new Decompressor();
@@ -37,6 +40,10 @@ internal sealed record SaveSummary(DateTime Date,int Club)
             int consumed=FrameLength(remaining);
             int written=decoder.Unwrap(remaining[..consumed],buffer.AsSpan());
             if (written<8) throw new InvalidDataException("Short frame");
+            // Same career across the three rotating filenames, including a new season.
+            // Only a second consistency check. Never a substitute for matching the live job.
+            if (i==0 && written>=54)
+                identity=Convert.ToHexString(buffer,36,4)+Convert.ToHexString(buffer,50,4);
             if (i==2) return Decode(buffer.AsSpan(0,written));
             remaining=remaining[consumed..];
         }

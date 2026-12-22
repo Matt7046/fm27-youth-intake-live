@@ -11,10 +11,13 @@
   <ItemGroup>
     <Compile Include="../SaveSummary.cs" Link="SaveSummary.cs"/>
     <Compile Include="../Graduation.cs" Link="Graduation.cs"/>
+    <Compile Include="../JuneReview.cs" Link="JuneReview.cs"/>
+    <Compile Include="../ReviewRun.cs" Link="ReviewRun.cs"/>
     <Compile Include="../HolidayLeg.cs" Link="HolidayLeg.cs"/>
     <Compile Include="../AcademyLists.cs" Link="AcademyLists.cs"/>
     <Compile Include="../JulyRoster.cs" Link="JulyRoster.cs"/>
     <Compile Include="../Career.cs" Link="Career.cs"/>
+    <Compile Include="../SaveRotation.cs" Link="SaveRotation.cs"/>
     <Compile Include="../ProfileIndex.cs" Link="ProfileIndex.cs"/>
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
   </ItemGroup>
