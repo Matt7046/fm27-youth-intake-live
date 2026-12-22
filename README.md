@@ -6,11 +6,11 @@
 
 ## Version and Fix numbering
 
-The `0.x` version follows the Fix sequence: `0.1` means **Fix1**. In a three-part version such as `0.14.1`, `0.14` identifies Fix14 and the final `.1` is patch 1 of that Fix.
+Youth Intake Live has its own Fix sequence, independent of Italian Youth Revolution: **0.1 = Fix1**, **0.2 = Fix2**, and so on. In a three-part version such as **0.14.1**, **0.14** identifies Fix14 and the final **.1** is patch 1 of that Fix.
 
 ## Numerazione versione e Fix
 
-La versione `0.x` segue la numerazione dei Fix: `0.1` corrisponde a **Fix1**. In una versione a tre componenti, come `0.14.1`, `0.14` identifica Fix14 e l’ultimo `.1` indica la revisione 1 dello stesso Fix.
+Youth Intake Live ha una numerazione Fix propria, indipendente da Italian Youth Revolution: **0.1 = Fix1**, **0.2 = Fix2**, e così via. In una versione a tre componenti, come **0.14.1**, **0.14** identifica Fix14 e l’ultimo **.1** indica la revisione 1 di quel Fix.
 
 When you search for a youth club, **First Team** opens the parent club’s senior squad. **Registration** in your own squad menu still follows the team you manage.
 
