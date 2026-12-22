@@ -4,6 +4,14 @@
 
 **Youth Intake Live 0.14.1** is an optional Windows plugin for [Italian Youth Revolution](https://github.com/Matt7046/fm27-italian-youth-revolution). The editor file defines the competitions and the teams. The plugin handles two seasonal changes and fixes the **First Team** tab on club profiles.
 
+## Version and Fix numbering
+
+The `0.x` version follows the Fix sequence: `0.1` means **Fix1**. In a three-part version such as `0.14.1`, `0.14` identifies Fix14 and the final `.1` is patch 1 of that Fix.
+
+## Numerazione versione e Fix
+
+La versione `0.x` segue la numerazione dei Fix: `0.1` corrisponde a **Fix1**. In una versione a tre componenti, come `0.14.1`, `0.14` identifica Fix14 e l’ultimo `.1` indica la revisione 1 dello stesso Fix.
+
 When you search for a youth club, **First Team** opens the parent club’s senior squad. **Registration** in your own squad menu still follows the team you manage.
 
 | When | What changes | Clubs |
