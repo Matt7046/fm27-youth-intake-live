@@ -1,6 +1,20 @@
-# Youth Intake Live 0.16.0
+# Youth Intake Live 0.16.1
 
-[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [V.0.94.0](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/V.0.94.0)
+[Collaudo 2026–2036](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.95.0/COLLAUDO-095-2026-2036.md) · [Ten-season results](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.95.0/TEST-095-2026-2036.md)
+
+**Novità della 0.16.1.** Con Italian Youth Revolution V.0.95.0, il controllo dei contratti legge i tre gironi Under 18 Serie A e B. Se una Under 23 sale in B, il suo club continua ad avere una sola Under 18. Il lettore verifica le società madri e le gare di andata e ritorno. Accetta da 36 a 40 U18 in base alle seconde squadre presenti. I quattro gironi U18 di Serie C restano fuori dal controllo dei contratti. Le prime squadre di Serie C restano incluse.
+
+Se durante il controllo cambia una rosa, YIL confronta di nuovo i dati dello stesso salvataggio con le rose in gioco. Effettua al massimo tre confronti. Invia richieste solo dopo due letture consecutive uguali e solo per i giocatori idonei in tutte le verifiche. Se le rose continuano a cambiare, attende il prossimo salvataggio ordinario di FM.
+
+A gioco chiuso sostituisci insieme DLL e lettore se usi la funzione contratti. Per passare al nuovo FMF crea una nuova carriera. Per il solo aggiornamento del plugin su una copia già registrata conserva il profilo e le ricevute.
+
+**What's new in 0.16.1.** With Italian Youth Revolution V.0.95.0, the contract review reads the three U18 Serie A and B groups. When a U23 side reaches Serie B, its parent club still fields a single U18 side. The reader checks parent clubs and home and away fixtures. It accepts 36 to 40 U18 teams depending on the number of second teams. The four U18 Serie C groups are outside the contract review. Senior Serie C sides remain in scope.
+
+If a squad changes during the review, YIL compares the same save with the live squads again, up to three comparisons in total. It sends requests only after two consecutive readings agree and only for players eligible in every check. If the squads keep changing, YIL waits for the next regular FM save.
+
+Close FM and replace both the DLL and the reader if you use contract reviews. Start a new career for the new FMF. For a plugin-only update on an existing registered copy, keep the profile and receipts.
+
+[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [V.0.95.0](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/V.0.95.0)
 
 [Guida completa](GUIDA-LOCALE.md) · [English setup](SETUP-EN.md)
 
@@ -12,7 +26,7 @@ Dal 1° giugno 2027 YIL usa il primo salvataggio locale utile di ciascuna stagio
 
 Per esempio, dal 1° giugno 2027 al 31 maggio 2028 YIL controlla **una stagione**, la 2026/27. Se il primo salvataggio utile arriva a novembre, una presenza ufficiale successiva o un cambio di società nel frattempo escludono il giocatore. Un rinnovo nella stessa società non lo esclude. Serve una stagione documentata. Se la cronologia di inizio giugno è ancora incompleta, il primo salvataggio utile dal 30 giugno permette di verificare i casi rimasti senza ripetere le richieste già inviate.
 
-YIL legge i partecipanti ai campionati dal calendario della partita salvata. Sono comprese Serie A, B, C e D, Primavera 1 e 2 e Allievi, incluse le U23 iscritte ai campionati senior. I passaggi del 2 luglio restano limitati alle 37 società previste.
+YIL legge i partecipanti ai campionati dal calendario della partita salvata. Sono comprese Serie A, B, C e D, Primavera 1 e 2 e Under 18 Serie A e B, incluse le U23 iscritte ai campionati senior. I passaggi del 2 luglio restano limitati alle 37 società previste.
 
 **Inattività.** Per i giocatori di movimento la regola di base richiede una stagione intera a zero presenze ufficiali in tutte le squadre. Contano anche gli ingressi dalla panchina, i prestiti passati e le partite con le giovanili. Si considerano i campionati, le coppe e le competizioni continentali di club. Sono escluse amichevoli e nazionali.
 
@@ -25,7 +39,7 @@ YIL legge i partecipanti ai campionati dal calendario della partita salvata. Son
 | C | 65 / 90 | 60 / 85 |
 | D | 50 / 70 | 45 / 65 |
 
-- Un giocatore di movimento può essere svincolato anche se ha giocato soltanto con Primavera o Allievi della stessa società nella stagione esaminata. Una presenza in prima squadra, U23 o altrove lo protegge. La regola di base per gli inattivi resta indipendente da CA e PA.
+- Un giocatore di movimento può essere svincolato anche se ha giocato soltanto con Primavera o U18 della stessa società nella stagione esaminata. Una presenza in prima squadra, U23 o altrove lo protegge. La regola di base per gli inattivi resta indipendente da CA e PA.
 - Un portiere deve aver totalizzato zero presenze ufficiali in tutte le squadre. YIL verifica che restino almeno tre altri portieri della prima squadra con contratto attivo e fuori prestito, dando precedenza a quelli con CA più alta. Se sono già tre o meno, non interviene.
 - Restano protetti i giocatori in prestito, tutto il club allenato dall’utente e i casi senza riscontri sufficienti. Per riconoscere una stagione intera si verifica la presenza nel club entro il 31 agosto della stagione esaminata. Le nuove leve di marzo non sono quindi valutate dopo pochi mesi.
 - YIL invia una richiesta al gioco dopo il salvataggio. Gli effetti si verificano nella partita in corso e vengono registrati al successivo salvataggio di FM. Se ricarichi la copia precedente, la ricevuta impedisce di inviare di nuovo le stesse richieste.
@@ -40,7 +54,7 @@ Starting on 1 June 2027, YIL checks the first usable local save in each annual w
 
 From 1 June 2027 through 31 May 2028, for example, the review covers **one season**, 2026/27. If the first usable save comes in November, a subsequent competitive appearance or a move to a new club protects the player. A renewal at the same club does not. The reader needs documented season data. Early June history can be incomplete. The first usable save from 30 June can then cover outstanding cases without repeating earlier requests.
 
-The saved calendar determines which teams are in Serie A, B, C and D, Primavera 1 and 2, and Allievi. This includes U23 sides playing in the senior divisions. The 2 July player moves still apply to the original 37 clubs.
+The saved calendar determines which teams are in Serie A, B, C and D, Primavera 1 and 2, and U18 Serie A and B. This includes U23 sides playing in the senior divisions. The 2 July player moves still apply to the original 37 clubs.
 
 **Inactivity.** The standard rule covers outfield players with a full season of zero competitive appearances across all teams. Substitute appearances, past loans and youth teams count. YIL considers club leagues, cups and continental competitions. It excludes friendlies and international matches.
 
@@ -53,7 +67,7 @@ The saved calendar determines which teams are in Serie A, B, C and D, Primavera 
 | C | 65 / 90 | 60 / 85 |
 | D | 50 / 70 | 45 / 65 |
 
-- An outfield player can also be released if all appearances in the reviewed season were with the same club’s Primavera or Allievi. Any first-team, U23 or other club appearance protects them. The original inactivity rule works independently of CA and PA.
+- An outfield player can also be released if all appearances in the reviewed season were with the same club’s Primavera or U18. Any first-team, U23 or other club appearance protects them. The original inactivity rule works independently of CA and PA.
 - A goalkeeper must have no competitive appearances anywhere. YIL checks that at least three other contracted first-team keepers who are not on loan remain, prioritising the highest CA. It skips this check when there are three or fewer.
 - Players on loan, everyone at your managed club and cases with insufficient evidence are protected. To count a full season, YIL checks that the player was already with the club by 31 August of the season in question. New March intake players are therefore spared in their first few months.
 - YIL submits a request after FM saves. Any changes occur in the running career and appear in the next FM save. Reloading an earlier copy does not replay the same requests.
@@ -73,7 +87,7 @@ Nelle carriere YIL attive, **Prima squadra** apre la rosa senior anche se arrivi
 **La data finale che hai scelto resta memorizzata.** Durante la vacanza FM può mostrare la data della prossima sosta automatica. Youth Intake Live gestisce due operazioni durante la stagione.
 
 1. **Leva di marzo.** Il plugin prepara l’ingresso dei giovani nelle U18, controlla le assegnazioni e ripristina l’ordine delle squadre. Questa fase può richiedere più di una sosta.
-2. Il **2 luglio** i fuori età degli Allievi ancora idonei alla Primavera passano in U20. I giocatori della U20 che superano il limite della Primavera passano in U23 a Inter, Milan, Atalanta e Juventus. Negli altri 33 club passano in prima squadra. La regola vale anche per la società che alleni.
+2. Il **2 luglio** i fuori età delle U18 ancora idonei alla Primavera passano in U20. I giocatori della U20 che superano il limite della Primavera passano in U23 a Inter, Milan, Atalanta e Juventus. Negli altri 33 club passano in prima squadra. La regola vale anche per la società che alleni.
 
 **Lascia ripartire la vacanza da sola.** Non serve premere **Continua**, cambiare la data o avviare un’altra vacanza. Se hai scelto il 10 agosto come rientro, puoi vedere prima le date di marzo e poi il 2 luglio. Dopo l’ultima sosta la simulazione prosegue automaticamente fino al **10 agosto**.
 

@@ -14,24 +14,64 @@ DIVISIONS = {
     43344150: ('U18',13), 43344151: ('U18',13), 43344152: ('U18',14),
 }
 
+# V.0.95.0 uses Editor copies. fmsave reports the high word of the copy
+# UID, not the transient competition number shown in the game.
+AB_ORIGINAL = (43344150, 43344151, 43344152)
+AB_COPIES = (131617455, 638757999, 630858138)
+
 def calendar(game, season, divisions=DIVISIONS):
-    codes = {c.id:c.database_id for c in game.competitions() if c.database_id in divisions}
-    if set(codes.values())!=set(divisions) or len(codes)!=len(divisions):
+    ab = set(AB_ORIGINAL) if set(AB_ORIGINAL) <= divisions.keys() else set()
+    candidates = set(divisions) | (set(AB_COPIES) if ab else set())
+    codes = {}
+    for c in game.competitions():
+        if c.database_id not in candidates:
+            continue
+        if c.id in codes or c.database_id in codes.values():
+            raise ValueError('Ambiguous division ID')
+        codes[c.id] = c.database_id
+    if not (set(divisions)-ab) <= set(codes.values()):
         raise ValueError('Missing or ambiguous division')
     stages = defaultdict(set)
     for f in game.fixtures():
         if f.competition_id in codes and f.season_start_year==season and f.date:
             if f.home_team_id is not None and f.away_team_id is not None:
                 stages[codes[f.competition_id],f.stage_id].add((f.home_team_id,f.away_team_id))
+    if ab:
+        # The old records can still exist in the database with no games.
+        # Never combine calendars from two editions or fill a missing group.
+        live = {cid for cid, _ in stages} & (ab | set(AB_COPIES))
+        if live not in (ab, set(AB_COPIES)):
+            raise ValueError('Missing or mixed U18 A/B calendars')
+        if live != ab:
+            divisions = {**{k:v for k,v in divisions.items() if k not in ab},
+                         **{b:divisions[a] for a,b in zip(AB_ORIGINAL,AB_COPIES)}}
+            ab = live
     members = {}
+    observed = []
     for cid, (division, size) in divisions.items():
-        pools=[pairs for (comp,_),pairs in stages.items() if comp==cid and len(pairs)==size*(size-1)]
+        allowed = (12,13,14) if cid in ab else [size]
+        pools=[pairs for (comp,_),pairs in stages.items()
+               if comp==cid and any(len(pairs)==n*(n-1) for n in allowed)]
         if len(pools)!=1:
             raise ValueError(f'No complete calendar for {cid} in {season}')
         teams={tid for pair in pools[0] for tid in pair}
-        if len(teams)!=size or pools[0]!={(a,b) for a in teams for b in teams if a!=b} or teams & members.keys():
+        if len(teams) not in allowed or pools[0]!={(a,b) for a in teams for b in teams if a!=b} or teams & members.keys():
             raise ValueError(f'Ambiguous membership for {cid}')
+        if cid in ab:
+            observed.append(len(teams))
         members.update({tid:division for tid in teams})
+    if ab:
+        # Each reserve in Serie B takes a senior slot but brings no extra U18.
+        expected = 40
+        if {32,33} <= divisions.keys():
+            senior = {t for t,d in members.items() if d in ('A','B')}
+            parents = {t.team_id:c for c in game._context.club_index().club_by_uid.values()
+                       for t in c.teams if t.club_uid==c.uid and t.team_id in senior}
+            if parents.keys()!=senior:
+                raise ValueError('Unknown Serie A/B membership')
+            expected = sum(not c.parent_club_uid for c in parents.values())
+        if sum(observed)!=expected or max(observed)-min(observed)>1:
+            raise ValueError('Unexpected U18 A/B group sizes')
     return members
 
 def current_scope(game, season, u23):
@@ -56,6 +96,10 @@ def current_scope(game, season, u23):
             rows.append([division,tid,uid,parent])
     if len(rows)!=len(roster) or len({r[1] for r in rows})!=len(rows) or len({r[2] for r in rows})!=len(rows):
         raise ValueError('Duplicate or missing team')
+    seniors={uid for d,_,uid,parent in rows if d in ('A','B') and uid==parent}
+    affiliates=[parent for d,_,_,parent in rows if d=='U18']
+    if len(affiliates)!=len(seniors) or set(affiliates)!=seniors:
+        raise ValueError('U18 A/B affiliates do not match the current senior clubs')
     return sorted(rows)
 
 def first_teams(game, season):

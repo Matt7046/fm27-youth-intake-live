@@ -1,4 +1,12 @@
-# Youth Intake Live 0.16.0 for FM27
+# Youth Intake Live 0.16.1 for FM27
+
+[Collaudo 2026–2036](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.95.0/COLLAUDO-095-2026-2036.md) · [Ten-season results](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.95.0/TEST-095-2026-2036.md)
+
+**What's new in 0.16.1.** With Italian Youth Revolution V.0.95.0, the contract review reads the three U18 Serie A and B groups. When a U23 side reaches Serie B, its parent club still fields a single U18 side. The reader checks parent clubs and home and away fixtures. It accepts 36 to 40 U18 teams depending on the number of second teams. The four U18 Serie C groups are outside the contract review. Senior Serie C sides remain in scope.
+
+If a squad changes during the review, YIL compares the same save with the live squads again, up to three comparisons in total. It sends requests only after two consecutive readings agree and only for players eligible in every check. If the squads keep changing, YIL waits for the next regular FM save.
+
+Close FM and replace both the DLL and the reader if you use contract reviews. Start a new career for the new FMF. For a plugin-only update on an existing registered copy, keep the profile and receipts.
 
 Youth Intake Live is an optional companion to [Italian Youth Revolution](https://github.com/Matt7046/fm27-italian-youth-revolution). The [Steam Workshop item](https://steamcommunity.com/sharedfiles/filedetails/?id=3847441908) supplies the editor data. Install this plugin separately.
 
@@ -6,11 +14,11 @@ Youth Intake Live is an optional companion to [Italian Youth Revolution](https:/
 
 Use Windows x64, Football Manager 27 build `27.2.1+2536568`, BepInEx for Unity IL2CPP and the matching Italian Youth Revolution database. Start a local single-player career with one human manager. You can manage a team or start unemployed. Keep an independent backup. The unemployed mode updates the running game's squad lists while the simulation is paused and is experimental.
 
-## Requirements for the 0.16.0
+## Requirements for 0.16.1
 
-[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [V.0.94.0](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/V.0.94.0)
+[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [V.0.95.0](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/V.0.95.0)
 
-BepInEx loads the plugin when FM starts. Choose **Unity.IL2CPP-win-x64** from [build 785](https://builds.bepinex.dev/projects/bepinex_be). Use the Youth Intake Live 0.16.0 Windows ZIP. The source archives do not include the compiled plugin. For V.0.94.0 use either the Workshop subscription or the FMF from GitHub in `Documents\Sports Interactive\Football Manager 27\editor data`. Enable one copy.
+BepInEx loads the plugin when FM starts. Choose **Unity.IL2CPP-win-x64** from [build 785](https://builds.bepinex.dev/projects/bepinex_be). Use the Youth Intake Live 0.16.1 Windows ZIP. The source archives do not include the compiled plugin. For V.0.95.0 use either the Workshop subscription or the FMF from GitHub in `Documents\Sports Interactive\Football Manager 27\editor data`. Enable one copy.
 
 ## Install BepInEx once
 
@@ -21,7 +29,7 @@ BepInEx loads the plugin when FM starts. Choose **Unity.IL2CPP-win-x64** from [b
 
 ## Install Youth Intake Live
 
-Extract `Youth-Intake-Live-0.16.0-Windows-x64.zip` and merge its `BepInEx` folder into the game installation. You can also copy the entire `YouthIntakeLive` folder to `BepInEx\plugins`. Check the paths below.
+Extract `Youth-Intake-Live-0.16.1-Windows-x64.zip` and merge its `BepInEx` folder into the game installation. You can also copy the entire `YouthIntakeLive` folder to `BepInEx\plugins`. Check the paths below.
 
 ```text
 Football Manager 27\
@@ -42,12 +50,12 @@ Football Manager 27\
             └── PreparaCarriera.ps1
 ```
 
-On your next launch, look for `Loading [Youth Intake Live 0.16.0]` in the log. This confirms installation. Follow the next steps to enable a career.
+On your next launch, look for `Loading [Youth Intake Live 0.16.1]` in the log. This confirms installation. Follow the next steps to enable a career.
 
 ## Activate a local career
 
 1. With FM closed, copy the plugin folder into the game's installation. Check that `BepInEx\plugins\YouthIntakeLive` contains `ColorsDev.FM27.YouthIntakeLive.dll`, `ZstdSharp.dll`, `YILReview.exe`, `PreparaCarriera.bat` and `PreparaCarriera.ps1`. Keep the two scripts together. The BAT prepares a save once the plugin is installed.
-2. Launch FM from Steam. Start a new career with a single version of the Italian Youth Revolution FMF enabled. Load the Italian leagues down to the Allievi level.
+2. Launch FM from Steam. Start a new career with a single version of the Italian Youth Revolution FMF enabled. Load the Italian leagues through the Under 18 Serie C level.
 3. Save locally in `Documents\Sports Interactive\Football Manager 27\games`. Choose a distinctive name such as `Italy Test.fm` and wait for the save to finish.
 4. **Exit FM completely.** Wait for the Play button to return in Steam.
 5. Double-click `PreparaCarriera.bat` and choose the original save. Wait for **Copia verificata** and check the new filename, for example `YIL - Italy Test.fm`. The original stays in place.
@@ -72,7 +80,7 @@ Starting on 1 June 2027, YIL checks the first usable local save in each annual w
 
 From 1 June 2027 through 31 May 2028, for example, the review covers **one season**, 2026/27. If the first usable save comes in November, a subsequent competitive appearance or a move to a new club protects the player. A renewal at the same club does not. The reader needs documented season data. Early June history can be incomplete. The first usable save from 30 June can then cover outstanding cases without repeating earlier requests.
 
-The saved calendar determines which teams are in Serie A, B, C and D, Primavera 1 and 2, and Allievi. This includes U23 sides playing in the senior divisions. The 2 July player moves still apply to the original 37 clubs.
+The saved calendar determines which teams are in Serie A, B, C and D, Primavera 1 and 2, and U18 Serie A and B. This includes U23 sides playing in the senior divisions. The 2 July player moves still apply to the original 37 clubs.
 
 **Inactivity.** The standard rule covers outfield players with a full season of zero competitive appearances across all teams. Substitute appearances, past loans and youth teams count. YIL considers club leagues, cups and continental competitions. It excludes friendlies and international matches.
 
@@ -85,7 +93,7 @@ The saved calendar determines which teams are in Serie A, B, C and D, Primavera 
 | C | 65 / 90 | 60 / 85 |
 | D | 50 / 70 | 45 / 65 |
 
-- An outfield player can also be released if all appearances in the reviewed season were with the same club’s Primavera or Allievi. Any first-team, U23 or other club appearance protects them. The original inactivity rule works independently of CA and PA.
+- An outfield player can also be released if all appearances in the reviewed season were with the same club’s Primavera or U18. Any first-team, U23 or other club appearance protects them. The original inactivity rule works independently of CA and PA.
 - A goalkeeper must have no competitive appearances anywhere. YIL checks that at least three other contracted first-team keepers who are not on loan remain, prioritising the highest CA. It skips this check when there are three or fewer.
 - Players on loan, everyone at your managed club and cases with insufficient evidence are protected. To count a full season, YIL checks that the player was already with the club by 31 August of the season in question. New March intake players are therefore spared in their first few months.
 - YIL submits a request after FM saves. Any changes occur in the running career and appear in the next FM save. Reloading an earlier copy does not replay the same requests.

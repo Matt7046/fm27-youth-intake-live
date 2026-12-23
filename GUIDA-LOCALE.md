@@ -1,12 +1,20 @@
-# Youth Intake Live 0.16.0
+# Youth Intake Live 0.16.1
+
+[Collaudo 2026–2036](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.95.0/COLLAUDO-095-2026-2036.md) · [Ten-season results](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.95.0/TEST-095-2026-2036.md)
+
+**Novità della 0.16.1.** Con Italian Youth Revolution V.0.95.0, il controllo dei contratti legge i tre gironi Under 18 Serie A e B. Se una Under 23 sale in B, il suo club continua ad avere una sola Under 18. Il lettore verifica le società madri e le gare di andata e ritorno. Accetta da 36 a 40 U18 in base alle seconde squadre presenti. I quattro gironi U18 di Serie C restano fuori dal controllo dei contratti. Le prime squadre di Serie C restano incluse.
+
+Se durante il controllo cambia una rosa, YIL confronta di nuovo i dati dello stesso salvataggio con le rose in gioco. Effettua al massimo tre confronti. Invia richieste solo dopo due letture consecutive uguali e solo per i giocatori idonei in tutte le verifiche. Se le rose continuano a cambiare, attende il prossimo salvataggio ordinario di FM.
+
+A gioco chiuso sostituisci insieme DLL e lettore se usi la funzione contratti. Per passare al nuovo FMF crea una nuova carriera. Per il solo aggiornamento del plugin su una copia già registrata conserva il profilo e le ricevute.
 
 Plugin facoltativo per Football Manager 27 su Windows x64, versione 27.2.1+2536568. Richiede BepInEx IL2CPP e una carriera in singolo con le 37 società di [Italian Youth Revolution](https://github.com/Matt7046/fm27-italian-youth-revolution) e le rispettive giovanili. L'aggiornamento delle rose da disoccupato modifica la memoria della partita aperta ed è sperimentale. Usa una copia separata.
 
 ## Tre download per iniziare
 
-1. **Italian Youth Revolution V.0.94.0** aggiunge squadre e campionati. Iscriviti su [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3847441908) oppure scarica il solo file `.fmf` dalla [release V.0.94.0](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/V.0.94.0) e mettilo in `Documenti\Sports Interactive\Football Manager 27\editor data`. Attiva una sola copia. Per giocare basta il file FMF.
+1. **Italian Youth Revolution V.0.95.0** aggiunge squadre e campionati. Iscriviti su [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3847441908) oppure scarica il solo file `.fmf` dalla [release V.0.95.0](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/V.0.95.0) e mettilo in `Documenti\Sports Interactive\Football Manager 27\editor data`. Attiva una sola copia. Per giocare basta il file FMF.
 2. **[Scarica BepInEx 6 per Windows x64, build 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip)**. È il programma che carica il plugin all’avvio. Nel [catalogo ufficiale](https://builds.bepinex.dev/projects/bepinex_be) cerca la build 785 e scegli `Unity.IL2CPP-win-x64`. Il pacchetto Mono, la versione x86 e BepInEx 5 sono incompatibili con questa configurazione. [Istruzioni ufficiali](https://docs.bepinex.dev/master/articles/user_guide/installation/unity_il2cpp.html).
-3. Usa il pacchetto `Youth-Intake-Live-0.16.0-Windows-x64.zip`. Il Workshop installa solo i dati della mod. Se aggiorni una copia già registrata, conserva la cartella `BepInEx/config` e salta la preparazione della carriera.
+3. Usa il pacchetto `Youth-Intake-Live-0.16.1-Windows-x64.zip`. Il Workshop installa solo i dati della mod. Se aggiorni una copia già registrata, conserva la cartella `BepInEx/config` e salta la preparazione della carriera.
 
 ## 1. Installa BepInEx una sola volta
 
@@ -41,11 +49,11 @@ Football Manager 27\
             └── PreparaCarriera.ps1
 ```
 
-3. All’avvio successivo cerca `Loading [Youth Intake Live 0.16.0]` in `BepInEx\LogOutput.log`. Questa riga conferma il caricamento del plugin. La copia della carriera viene attivata nei passaggi successivi. Non serve installare un ambiente di sviluppo.
+3. All’avvio successivo cerca `Loading [Youth Intake Live 0.16.1]` in `BepInEx\LogOutput.log`. Questa riga conferma il caricamento del plugin. La copia della carriera viene attivata nei passaggi successivi. Non serve installare un ambiente di sviluppo.
 
 ## Prima attivazione di una carriera
 
-1. **Crea la partita.** Avvia FM27 da Steam. Inizia una nuova carriera in singolo con un solo allenatore, seleziona l’FMF di Italian Youth Revolution e carica i campionati italiani fino agli Allievi.
+1. **Crea la partita.** Avvia FM27 da Steam. Inizia una nuova carriera in singolo con un solo allenatore, seleziona l’FMF di Italian Youth Revolution e carica i campionati italiani fino al Campionato Nazionale Under 18 Serie C.
 2. **Salva in locale.** Appena entri in carriera, usa **Salva partita con nome**. Scegli la cartella locale `Documenti\Sports Interactive\Football Manager 27\games` e un nome riconoscibile, per esempio `Carriera Italia.fm`. Attendi la fine del salvataggio.
 3. **Chiudi completamente Football Manager.** Usa **Esci dal gioco** e attendi che Steam mostri di nuovo **Gioca**. Tornare al menu principale può lasciare in memoria i dati della partita precedente.
 4. **Apri il BAT.** Fai doppio clic su `PreparaCarriera.bat`. Seleziona il file originale appena salvato, nell’esempio `Carriera Italia.fm`.
@@ -113,7 +121,7 @@ Dal 1° giugno 2027 YIL usa il primo salvataggio locale utile di ciascuna stagio
 
 Per esempio, dal 1° giugno 2027 al 31 maggio 2028 YIL controlla **una stagione**, la 2026/27. Se il primo salvataggio utile arriva a novembre, una presenza ufficiale successiva o un cambio di società nel frattempo escludono il giocatore. Un rinnovo nella stessa società non lo esclude. Serve una stagione documentata. Se la cronologia di inizio giugno è ancora incompleta, il primo salvataggio utile dal 30 giugno permette di verificare i casi rimasti senza ripetere le richieste già inviate.
 
-YIL legge i partecipanti ai campionati dal calendario della partita salvata. Sono comprese Serie A, B, C e D, Primavera 1 e 2 e Allievi, incluse le U23 iscritte ai campionati senior. I passaggi del 2 luglio restano limitati alle 37 società previste.
+YIL legge i partecipanti ai campionati dal calendario della partita salvata. Sono comprese Serie A, B, C e D, Primavera 1 e 2 e Under 18 Serie A e B, incluse le U23 iscritte ai campionati senior. I passaggi del 2 luglio restano limitati alle 37 società previste.
 
 **Inattività.** Per i giocatori di movimento la regola di base richiede una stagione intera a zero presenze ufficiali in tutte le squadre. Contano anche gli ingressi dalla panchina, i prestiti passati e le partite con le giovanili. Si considerano i campionati, le coppe e le competizioni continentali di club. Sono escluse amichevoli e nazionali.
 
@@ -126,7 +134,7 @@ YIL legge i partecipanti ai campionati dal calendario della partita salvata. Son
 | C | 65 / 90 | 60 / 85 |
 | D | 50 / 70 | 45 / 65 |
 
-- Un giocatore di movimento può essere svincolato anche se ha giocato soltanto con Primavera o Allievi della stessa società nella stagione esaminata. Una presenza in prima squadra, U23 o altrove lo protegge. La regola di base per gli inattivi resta indipendente da CA e PA.
+- Un giocatore di movimento può essere svincolato anche se ha giocato soltanto con Primavera o U18 della stessa società nella stagione esaminata. Una presenza in prima squadra, U23 o altrove lo protegge. La regola di base per gli inattivi resta indipendente da CA e PA.
 - Un portiere deve aver totalizzato zero presenze ufficiali in tutte le squadre. YIL verifica che restino almeno tre altri portieri della prima squadra con contratto attivo e fuori prestito, dando precedenza a quelli con CA più alta. Se sono già tre o meno, non interviene.
 - Restano protetti i giocatori in prestito, tutto il club allenato dall’utente e i casi senza riscontri sufficienti. Per riconoscere una stagione intera si verifica la presenza nel club entro il 31 agosto della stagione esaminata. Le nuove leve di marzo non sono quindi valutate dopo pochi mesi.
 - YIL invia una richiesta al gioco dopo il salvataggio. Gli effetti si verificano nella partita in corso e vengono registrati al successivo salvataggio di FM. Se ricarichi la copia precedente, la ricevuta impedisce di inviare di nuovo le stesse richieste.
@@ -136,7 +144,7 @@ Il lettore lavora in locale e include Python e FM Save 0.21.0. Il supporto alla 
 ## Leva e passaggi tra squadre
 
 - **Marzo**. Inter, Milan, Atalanta e Juventus gestite dalla CPU ricevono la leva nelle U18. La società allenata da te, incluse le sue affiliate del progetto, viene esclusa. Durante la preparazione cambia temporaneamente l'ordine di U18 e U20. Il plugin ricontrolla le firme il 26 marzo e ripristina la gerarchia entro la prima pausa utile di aprile. Se usi Salva con nome, attendi prima `VERIFIED Restore` o `VERIFIED RestoreLate`.
-- Il **2 luglio** i fuori età degli Allievi ancora idonei alla Primavera passano in U20. I fuori età della U20 passano in U23 a Inter, Milan, Atalanta e Juventus e in prima squadra negli altri 33 club. I limiti seguono la data di riferimento del campionato. La regola include la squadra che alleni. I ragazzi già fuori età per la Primavera che risultano ancora in U18 possono passare direttamente alla U23 dove presente. Con incarico il plugin usa i comandi di FM. Da disoccupato aggiorna le rose a simulazione ferma dopo aver verificato capienze, giocatori e affiliazioni. Gli spostamenti non vengono ripetuti se FM cambia le rose nei giorni successivi.
+- Il **2 luglio** i fuori età delle U18 ancora idonei alla Primavera passano in U20. I fuori età della U20 passano in U23 a Inter, Milan, Atalanta e Juventus e in prima squadra negli altri 33 club. I limiti seguono la data di riferimento del campionato. La regola include la squadra che alleni. I ragazzi già fuori età per la Primavera che risultano ancora in U18 possono passare direttamente alla U23 dove presente. Con incarico il plugin usa i comandi di FM. Da disoccupato aggiorna le rose a simulazione ferma dopo aver verificato capienze, giocatori e affiliazioni. Gli spostamenti non vengono ripetuti se FM cambia le rose nei giorni successivi.
 
 ### Prelievo di giocatori dall’U18 durante la leva
 

@@ -100,23 +100,58 @@ internal static class JuneReview {
         }
         return result.ToArray();
     }
+    // Only re-read live registrations. Do not retry a dispatch or consume the
+    // receipt while the evidence is changing. The saved stats are immutable.
+    internal static (JunePlayer Player,int Person)[] StablePlan(
+        Func<bool> safe, Func<Registration[]> read,
+        Func<Registration[],(JunePlayer Player,int Person)[]> plan, Action<int> changed) {
+        void CheckContext() {
+            if (!safe())throw new InvalidDataException("Review context changed before dispatch");
+        }
+        CheckContext();
+        var before=read();
+        HashSet<(int Player,int Person)>? common=null;
+        for (int attempt=1;attempt<=3;attempt++) {
+            CheckContext();
+            var batch=plan(before);
+            CheckContext();
+            var after=read();
+            CheckContext();
+            if (HolidayStart.SameRoster(before,after))
+                return common==null ? batch : batch.Where(x=>common.Contains((x.Player.Id,x.Person))).ToArray();
+            // A transfer, renewed contract or missing keeper must not create
+            // a new candidate just because we repeated the live comparison.
+            var known=batch.Select(x=>(x.Player.Id,x.Person));
+            if (common==null)common=known.ToHashSet();
+            else common.IntersectWith(known);
+            changed(attempt);
+            before=after;
+        }
+        throw new InvalidDataException("Registrations did not stabilise before dispatch");
+    }
+
     // Resolve only the saved season's participants. A younger side may be in
     // scope even when the senior team is outside the four national divisions.
     internal static Dictionary<int,Academy> ReadTeams(string path,JunePlayer[] rows) {
         if (new FileInfo(path).Length>60000)throw new InvalidDataException("Scope size");
-        var expected=new Dictionary<string,int>{{"A",20},{"B",20},{"C",60},{"D",162},{"P1",20},{"P2",32},{"U18",40}};
+        var expected=new Dictionary<string,int>{{"A",20},{"B",20},{"C",60},{"D",162},{"P1",20},{"P2",32}};
+        var seniorAB=new HashSet<int>();
+        var youthAB=new HashSet<int>();
         var schools=new Dictionary<int,Academy>();
         var teams=new Dictionary<int,(int Parent,int Id)>();
         var divisions=new Dictionary<int,string>();
         var ids=new HashSet<int>();
         foreach(var line in File.ReadLines(path)) {
             var fields=line.Split('\t');
-            if(fields.Length!=4 || !expected.ContainsKey(fields[0]) || --expected[fields[0]]<0)
+            if(fields.Length!=4 || (fields[0]!="U18" && (!expected.ContainsKey(fields[0]) || --expected[fields[0]]<0)))
                 throw new InvalidDataException("Division size");
             int team=int.Parse(fields[1]),uid=int.Parse(fields[2]),parent=int.Parse(fields[3]);
             if (team is <=0 or >=0x1000000 || uid<=0 || parent<=0 || !ids.Add(uid) || !teams.TryAdd(team,(parent,uid)))
                 throw new InvalidDataException("Duplicate or unknown club");
             divisions[team]=fields[0];
+            if ((fields[0] is "A" or "B") && uid==parent)seniorAB.Add(parent);
+            if (fields[0]=="U18" && !youthAB.Add(parent))
+                throw new InvalidDataException("Duplicate U18 parent");
             if (!schools.TryGetValue(parent,out var a))a=new("FM "+parent,parent,0,0,0);
             schools[parent]=fields[0] switch {
                 "U18" when uid!=parent && a.U18==0=>a with{U18=uid},
@@ -126,6 +161,10 @@ internal static class JuneReview {
                 _=>throw new InvalidDataException("Unknown affiliate")
             };
         }
+        // Check the identities independently of the reader. A known U23 in B
+        // never needs its own U18, even when its parent is outside Serie A/B.
+        if(seniorAB.Count is <36 or >40 || !seniorAB.SetEquals(youthAB))
+            throw new InvalidDataException("Missing or unrelated U18 affiliate");
         if(expected.Values.Any(value=>value!=0) ||
             rows.Any(r=>!teams.TryGetValue(r.Team,out var pair) || pair!=(r.Parent,r.Current) ||
                      (r.Rule!="" && r.Division!=divisions[r.Team])))

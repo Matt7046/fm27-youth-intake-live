@@ -119,6 +119,81 @@ class SeasonTests(unittest.TestCase):
         games.pop()
         with self.assertRaises(ValueError): calendar(game,2027,{1400400:('D',3)})
 
+    def test_allievi_calendar_order(self):
+        from league_members import calendar, DIVISIONS
+        ns=SimpleNamespace
+        codes={k:v for k,v in DIVISIONS.items() if v[0]=='U18'}
+        games=[]
+        game=ns(competitions=lambda:[ns(id=k,database_id=k) for k in codes],fixtures=lambda:games)
+        def arrange(sizes):
+            games.clear()
+            for idx,(code,n) in enumerate(zip(codes,sizes)):
+                for i in range(n):
+                    for j in range(n):
+                        if i!=j:
+                            games.append(ns(competition_id=code,season_start_year=2026,date=DAY,stage_id=0,
+                                            home_team_id=idx*20+i,away_team_id=idx*20+j))
+        for sizes in [(13,13,14),(14,13,13),(13,14,13)]:
+            arrange(sizes)
+            self.assertEqual(len(calendar(game,2026,codes)),40)
+        for sizes in [(14,14,13),(13,13,13),(12,14,14)]:
+            arrange(sizes)
+            with self.assertRaises(ValueError): calendar(game,2026,codes)
+        arrange((14,13,13))
+        games.pop()
+        with self.assertRaises(ValueError): calendar(game,2026,codes)
+        arrange((14,13,13))
+        games[-1].home_team_id=games[0].home_team_id
+        with self.assertRaises(ValueError): calendar(game,2026,codes)
+
+    def test_promoted_reserves_and_copied_u18(self):
+        from league_members import AB_ORIGINAL, AB_COPIES, DIVISIONS, calendar, current_scope
+        ns=SimpleNamespace
+        fixtures=[]
+        clubs={}
+        codes=dict(DIVISIONS)
+        codes.update({cid:('U18',13) for cid in AB_COPIES})
+        game=ns(competitions=lambda:[ns(id=k,database_id=k) for k in codes],
+                fixtures=lambda:fixtures,
+                _context=ns(club_index=lambda:ns(club_by_uid=clubs)))
+        def arrange(n, active):
+            clubs.clear()
+            fixtures.clear()
+            tid=0
+            reserves={}
+            for code,(division,size) in codes.items():
+                if division=='U18':
+                    if code not in active:continue
+                    size=(40-n+active.index(code))//3
+                first=tid+1
+                for j in range(size):
+                    tid+=1
+                    owner=None
+                    if division=='B' and j>=20-n:
+                        owner=j+1
+                        reserves[tid]=owner
+                    if division=='U18':owner=tid-314
+                    if division in ('P1','P2'):owner=tid-262
+                    team=ns(team_id=tid,slot=0,club_uid=tid,team_type=ns(raw=0))
+                    clubs[tid]=ns(uid=tid,unique_id=tid,parent_club_uid=owner,teams=[team])
+                ids=range(first,tid+1)
+                fixtures.extend(ns(competition_id=code,season_start_year=2029,date=DAY,stage_id=0,
+                                   home_team_id=i,away_team_id=j) for i in ids for j in ids if i!=j)
+            return reserves
+        for active in (AB_ORIGINAL,AB_COPIES):
+            for n in range(5):
+                reserves=arrange(n,active)
+                self.assertEqual(len(current_scope(game,2029,reserves)),354-n)
+                if n:
+                    with self.assertRaises(ValueError):current_scope(game,2029,{})
+                clubs[315].parent_club_uid=41
+                with self.assertRaises(ValueError):current_scope(game,2029,reserves)
+                fixtures.pop()
+                with self.assertRaises(ValueError):calendar(game,2029)
+        arrange(1,AB_COPIES)
+        fixtures[-1].competition_id=AB_ORIGINAL[0]
+        with self.assertRaises(ValueError):calendar(game,2029)
+
     def test_only_the_saved_team_is_targeted(self):
         # The parent can be outside the original July list, or have internal reserves.
         day=dt.date(2027,9,10)

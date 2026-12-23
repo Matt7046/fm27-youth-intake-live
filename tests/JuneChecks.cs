@@ -77,6 +77,40 @@ static class JuneChecks {
         int Count(JunePlayer[] tests,int? protect,int actor=1) =>
             JuneReview.Prepare(day,tests,schools,protect,registrations,actor).Length;
         ok(Count(all,-1)==4,"four qualifying teams");
+        int comparisons=0;
+        (JunePlayer Player,int Person)[] Replay(params Registration[][] versions) {
+            int at=0;
+            comparisons=0;
+            return JuneReview.StablePlan(()=>true,()=>versions[at++],
+                snapshot=>JuneReview.Prepare(day,all,schools,-1,snapshot,1),n=>comparisons=n);
+        }
+        var reordered=registrations.Reverse().ToArray();
+        ok(Replay(registrations,reordered).Length==4 && comparisons==0,"order is not a change");
+        var changed=registrations.ToArray();
+        changed[0]=changed[0] with {End=changed[0].End.AddYears(1)};
+        var retry=Replay(registrations,changed,changed);
+        ok(retry.Length==3 && retry.All(x=>x.Player.Id!=all[0].Id) && comparisons==1,"discard changed registration");
+        ok(Replay(changed,registrations,registrations).Length==3,"no new player after retry");
+        ok(Replay(registrations,changed,registrations,registrations).Length==3 && comparisons==2,
+            "never re-add a player after transient change");
+        var outsider=registrations.Append(reg with{Unique=1000000,Person=9000}).ToArray();
+        ok(Replay(registrations,outsider,outsider).Length==4 && comparisons==1,"irrelevant transfer can settle");
+        var blocked=false;
+        try { Replay(registrations,changed,registrations,changed); }
+        catch(InvalidDataException ex){blocked=ex.Message.Contains("stabilise");}
+        ok(blocked && comparisons==3,"unstable registration blocks dispatch");
+        for(int failAt=1;failAt<=4;failAt++){
+            int calls=0;
+            blocked=false;
+            try { JuneReview.StablePlan(()=>++calls!=failAt,()=>registrations,
+                    snapshot=>JuneReview.Prepare(day,all,schools,-1,snapshot,1),n=>{ }); }
+            catch(InvalidDataException ex){blocked=ex.Message.Contains("context");}
+            ok(blocked && calls==failAt,"never retry a lost safety context");
+        }
+        var gkReads=new Queue<Registration[]>(new[]{live,live.Take(3).ToArray(),live.Take(3).ToArray()});
+        ok(JuneReview.StablePlan(()=>true,()=>gkReads.Dequeue(),
+            snapshot=>JuneReview.Prepare(day,new[]{keeper},schools,-1,snapshot,1),n=>{ }).Length==0,
+            "two stable reads must confirm three keepers remain");
         ok(Count(all,null)==0 && Count(all,a.Parent)==0,"all human teams protected");
         ok(Count(all,-1,502)==3,"skip manager reference");
         ok(Count(all.Append(all[0]).ToArray(),-1)==3,"duplicate ID excluded");
@@ -115,6 +149,22 @@ static class JuneChecks {
                 try {JuneReview.ReadTeams(file,new[]{item});return false;}catch(InvalidDataException){return true;}
             }
             ok(Reject(adult with{Team=502}),"reserve with same parent rejected");
+            var promoted=Academy.All.Where(x=>x.U23>0).ToArray();
+            for(int n=1;n<=4;n++) {
+                var test=links.Take(links.Count-n).ToArray();
+                for(int j=0;j<n;j++) {
+                    var second=promoted[j];
+                    test[39-j]=$"B\t{440-j}\t{second.U23}\t{second.Parent}";
+                }
+                File.WriteAllLines(file,test.Reverse());
+                var reduced=JuneReview.ReadTeams(file,new[]{adult});
+                ok(reduced.Values.Count(x=>x.U18!=0)==40-n,"each B reserve removes one U18 slot");
+                File.WriteAllLines(file,test.SkipLast(1));
+                ok(Reject(adult),"missing youth team despite reserve promotion");
+                test[^1]=$"U18\t900\t800\t40";
+                File.WriteAllLines(file,test);
+                ok(Reject(adult),"wrong U18 owner at correct count");
+            }
             File.WriteAllLines(file,links.Skip(1));
             ok(Reject(adult),"missing club");
             links[0]=links[1];

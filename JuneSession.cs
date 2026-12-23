@@ -108,20 +108,29 @@ public sealed partial class Plugin {
             if (parents.Length==1)protect=parents[0].Parent;
         }
         if (protect==null)throw new InvalidDataException("Missing human club confirmation");
-        var snapshot=scope.Values.SelectMany(db!.Members).ToArray();
         var sent=JuneReview.AlreadySent(juneFolder,day);
-        var prepared=JuneReview.Prepare(day,rows,scope,protect,snapshot,liveHuman!.Value)
-            .Where(item=>!sent.Contains(item.Player.Id)).ToArray();
+        int actor=liveHuman!.Value;
+        var session=sessionId;
+        var employer=selected;
+        bool StillCurrent() => JuneContext() && sessionId==session && liveHuman==actor &&
+            selected==employer && today.Date==day && season.Career!=null &&
+            season.Career.Matches(today,selected) && JuneReview.VerifiedJob(today,job,managerKnown,selected) &&
+            ReviewRun.Regular(file) && File.GetLastWriteTimeUtc(file)==written;
+        var prepared=JuneReview.StablePlan(StillCurrent,
+            ()=>scope.Values.SelectMany(db.Members).ToArray(),
+            snapshot=>JuneReview.Prepare(day,rows,scope,protect,snapshot,actor)
+                .Where(item=>!sent.Contains(item.Player.Id)).ToArray(),
+            attempt=>Log.LogInfo($"JUNE registration difference {day:yyyy-MM-dd} comparison={attempt}. No dispatch yet."));
         Log.LogInfo($"JUNE {day:yyyy-MM-dd} filtered={rows.Length} matched={prepared.Length} protected={protect}.");
-        if (!JuneContext() || !HolidayStart.SameRoster(snapshot,scope.Values.SelectMany(db.Members).ToArray()))
-            throw new InvalidDataException("Registration changed");
+        if (!StillCurrent())throw new InvalidDataException("Review context changed at receipt");
         // Claim the batch before queuing even one action. A partial batch must never be replayed.
         using var ledger=new StreamWriter(new FileStream(receipt,FileMode.CreateNew,FileAccess.Write,FileShare.Read));
         ledger.WriteLine($"{day:yyyyMMdd}\t{digest}\t{prepared.Length}\t{protect}");
         ledger.Flush();
         juneFinished=day;
         foreach(var (player,person) in prepared) {
-            if (!JuneContextForDispatch() || today.Date!=day || !season.Career.Matches(today,selected))
+            if (!JuneContextForDispatch() || today.Date!=day || !season.Career.Matches(today,selected) ||
+                sessionId!=session || liveHuman!=actor || selected!=employer)
                 throw new InvalidDataException("Stopped during dispatch. Do not retry this save.");
             var action=TerminationReference(sessionId!.Value);
             var data=TerminationRequest(liveHuman!.Value,person,player.Team);

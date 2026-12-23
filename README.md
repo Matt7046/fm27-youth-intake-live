@@ -1,10 +1,23 @@
 # Youth Intake Live for Football Manager 27
 
+[Collaudo 2026–2036](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.95.0/COLLAUDO-095-2026-2036.md) · [Ten-season results](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.95.0/TEST-095-2026-2036.md)
+
+**What's new in 0.16.1.** With Italian Youth Revolution V.0.95.0, the contract review reads the three U18 Serie A and B groups. When a U23 side reaches Serie B, its parent club still fields a single U18 side. The reader checks parent clubs and home and away fixtures. It accepts 36 to 40 U18 teams depending on the number of second teams. The four U18 Serie C groups are outside the contract review. Senior Serie C sides remain in scope.
+
+If a squad changes during the review, YIL compares the same save with the live squads again, up to three comparisons in total. It sends requests only after two consecutive readings agree and only for players eligible in every check. If the squads keep changing, YIL waits for the next regular FM save.
+
+Close FM and replace both the DLL and the reader if you use contract reviews. Start a new career for the new FMF. For a plugin-only update on an existing registered copy, keep the profile and receipts.
+
+**Novità della 0.16.1.** Con Italian Youth Revolution V.0.95.0, il controllo dei contratti legge i tre gironi Under 18 Serie A e B. Se una Under 23 sale in B, il suo club continua ad avere una sola Under 18. Il lettore verifica le società madri e le gare di andata e ritorno. Accetta da 36 a 40 U18 in base alle seconde squadre presenti. I quattro gironi U18 di Serie C restano fuori dal controllo dei contratti. Le prime squadre di Serie C restano incluse.
+
+Se durante il controllo cambia una rosa, YIL confronta di nuovo i dati dello stesso salvataggio con le rose in gioco. Effettua al massimo tre confronti. Invia richieste solo dopo due letture consecutive uguali e solo per i giocatori idonei in tutte le verifiche. Se le rose continuano a cambiare, attende il prossimo salvataggio ordinario di FM.
+
+A gioco chiuso sostituisci insieme DLL e lettore se usi la funzione contratti. Per passare al nuovo FMF crea una nuova carriera. Per il solo aggiornamento del plugin su una copia già registrata conserva il profilo e le ricevute.
+
 [Italiano](GUIDA-LOCALE.md) · [English setup](SETUP-EN.md) · [Note di rilascio](NOTE_RILASCIO.md)
 
-**Youth Intake Live 0.16.0** is an optional Windows plugin for [Italian Youth Revolution](https://github.com/Matt7046/fm27-italian-youth-revolution). The editor file defines the competitions and the teams. The plugin handles three seasonal changes and fixes the **First Team** tab on club profiles.
+**Youth Intake Live 0.16.1** is an optional Windows plugin for [Italian Youth Revolution](https://github.com/Matt7046/fm27-italian-youth-revolution). The editor file defines the competitions and the teams. The plugin handles three seasonal changes and fixes the **First Team** tab on club profiles.
 
-[Collaudo quinquennale / Five-season test](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.94.0/TEST-2026-2031.md)
 
 ## Version and Fix numbering
 
@@ -19,7 +32,7 @@ When you search for a youth club, **First Team** opens the parent club’s senio
 | When | What changes | Clubs |
 |---|---|---|
 | March | New intake players join the U18s. | AI-managed Inter, Milan, Atalanta and Juventus. The club you manage is excluded. |
-| First usable save from 1 June | With `YILReview.exe`, review inactivity and apply additional division-specific CA/PA checks to overage first-team players and goalkeepers. | AI teams in Serie A–D, Primavera 1–2 and Allievi. Keep at least three senior goalkeepers. Protect loanees and your entire club. |
+| First usable save from 1 June | With `YILReview.exe`, review inactivity and apply additional division-specific CA/PA checks to overage first-team players and goalkeepers. | AI teams in Serie A–D, Primavera 1–2 and U18 Serie A and B. Keep at least three senior goalkeepers. Protect loanees and your entire club. |
 | 2 July | Players who outgrow the U18s move to the U20s if eligible. Players who outgrow the U20s move to the U23s where available or the first team at the other 33 clubs. | All 37 academies, including yours. |
 
 The March change temporarily prevents the affected U20s from calling up U18 players, usually between 4 and 26 March. It can extend into early April. After the July move FM can reassign players. Squad changes with an unemployed manager are experimental. Keep an independent backup.
@@ -28,7 +41,7 @@ The March change temporarily prevents the affected U20s from calling up U18 play
 
 ## Download for Windows x64
 
-[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [Youth Intake Live 0.16.0 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/download/v0.16.0/Youth-Intake-Live-0.16.0-Windows-x64.zip) · [V.0.94.0](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/V.0.94.0)
+[BepInEx 6 · Unity IL2CPP · Windows x64 · 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [Youth Intake Live 0.16.1 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/download/v0.16.1/Youth-Intake-Live-0.16.1-Windows-x64.zip) · [V.0.95.0](https://github.com/Matt7046/fm27-italian-youth-revolution/releases/tag/V.0.95.0)
 
 [Step-by-step installation in English](SETUP-EN.md) · [Installazione passo per passo in italiano](GUIDA-LOCALE.md)
 
@@ -39,7 +52,7 @@ The March change temporarily prevents the affected U20s from calling up U18 play
 3. Run `PreparaCarriera.bat` once on your original save. Wait for **Copia verificata**.
 4. Restart FM from Steam. Use **Load Game** to open the registered `YIL - ` save first. Before going on holiday, check the BepInEx log for `CAREER ready` and `schools=37`.
 
-**When continuing with 0.16.0**, use Load Game to open the registered file or its local `(v02)` or `(v03)` copy. FM manages the rotation. Check the in-game date and confirm `CAREER ready` in the log. The original remains outside the plugin. Run the BAT only once per career.
+**When continuing with 0.16.1**, use Load Game to open the registered file or its local `(v02)` or `(v03)` copy. FM manages the rotation. Check the in-game date and confirm `CAREER ready` in the log. The original remains outside the plugin. Run the BAT only once per career.
 
 For a holiday choose a specific return date within ten years of departure, subject to the dates allowed by FM. FM can show the next intermediate stop. Allow the plugin to resume automatically. If you interrupt the trip, select a new return date when you leave again.
 
@@ -47,13 +60,13 @@ For a holiday choose a specific return date within ten years of departure, subje
 
 Usa l’FMF di [Italian Youth Revolution](https://colorsdev.tech/fm27-italian-youth-revolution/) e installa il plugin separatamente. Crea la carriera e salva in locale. **Chiudi completamente Football Manager** con **Esci dal gioco** e attendi che Steam mostri **Gioca**. A gioco chiuso, apri `PreparaCarriera.bat` e seleziona l’originale.
 
-Dopo «Copia verificata», riapri FM27 e scegli subito la copia `YIL - ` da **Carica partita**, senza aprire prima altre carriere. Prima di andare in vacanza, controlla che il log di BepInEx riporti `CAREER ready` e `schools=37`. Con la 0.16.0 puoi caricare anche le copie locali `(v02)` e `(v03)` della stessa carriera.
+Dopo «Copia verificata», riapri FM27 e scegli subito la copia `YIL - ` da **Carica partita**, senza aprire prima altre carriere. Prima di andare in vacanza, controlla che il log di BepInEx riporti `CAREER ready` e `schools=37`. Con la 0.16.1 puoi caricare anche le copie locali `(v02)` e `(v03)` della stessa carriera.
 
 Ogni vacanza con **Rientro in data** può durare fino a dieci anni, nei limiti del calendario di FM. Le soste intermedie servono a gestire la leva e i passaggi tra le rose. Il gioco può mostrare la prossima sosta al posto della data finale. Attendi la ripartenza automatica.
 
 Durante la leva l’U20 delle quattro società gestite dal plugin per la CPU perde temporaneamente il comando per prelevare giocatori dall’U18. A luglio i passaggi riguardano anche la squadra che alleni. Le successive decisioni di FM possono cambiare di nuovo le rose. Consulta la [guida completa](GUIDA-LOCALE.md) prima di iniziare.
 
-**Dal 1° giugno vale il primo salvataggio utile**, anche automatico. `YILReview.exe` può svincolare i giocatori delle società CPU dopo una stagione intera senza presenze ufficiali in nessuna squadra. Il controllo riguarda Serie A, B, C e D, Primavera 1 e 2 e Allievi. In prima squadra sono possibili anche svincoli di fuori età con sole presenze giovanili e portieri inattivi, con soglie CA e PA per categoria. Restano almeno tre portieri nelle rose interessate. Prestiti e tutto il club allenato da te sono protetti. Leggi le [regole e le istruzioni sulle copie di sicurezza](GUIDA-LOCALE.md#contratti-dal-1-giugno).
+**Dal 1° giugno vale il primo salvataggio utile**, anche automatico. `YILReview.exe` può svincolare i giocatori delle società CPU dopo una stagione intera senza presenze ufficiali in nessuna squadra. Il controllo riguarda Serie A, B, C e D, Primavera 1 e 2 e Under 18 Serie A e B. In prima squadra sono possibili anche svincoli di fuori età con sole presenze giovanili e portieri inattivi, con soglie CA e PA per categoria. Restano almeno tre portieri nelle rose interessate. Prestiti e tutto il club allenato da te sono protetti. Leggi le [regole e le istruzioni sulle copie di sicurezza](GUIDA-LOCALE.md#contratti-dal-1-giugno).
 
 ## Building the plugin
 
