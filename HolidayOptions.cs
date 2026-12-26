@@ -30,6 +30,8 @@ public sealed partial class Plugin {
     bool awaitingStart;
     DateTime observedDate;
     long changedAt;
+    DateTime processingReturnRequested;
+    bool processingReviewReturn;
 
     void WatchHolidayOptions(Harmony h) {
         try {
@@ -86,16 +88,24 @@ public sealed partial class Plugin {
         tabs!=null && !tabs.m_hasNoCurrentManager && liveHuman>0 && sessionId>0 &&
         channel!=null && tripBindings!=null;
 
-    HolidayLeg? NextLeg(DateTime until,int actor,int session)=>HolidayLeg.Plan(day,until,actor,session,selected,1,
-        season,julyTest && cachedSchools?.Count==Academy.All.Length);
+    HolidayLeg? NextLeg(DateTime until,int actor,int session)=>SingleIntakeTrial
+        ? SingleIntakeLeg(until,actor,session) : HolidayLeg.Plan(day,until,actor,session,selected,1,
+        season,julyTest && cachedSchools?.Count==Academy.All.Length,SpringStop,YouthHolidayEnabled(),pendingYouth,pendingFollow,
+        ProcessingReviewTrial);
 
     bool WorkVerified(HolidayLeg s) {
+        if (s.Task is HolidayTask.YouthReview or HolidayTask.YouthFollow)return day==s.Stop && !checkRecovery && !season.Active && active==null;
+        if (s.Task==HolidayTask.SpringIntake)return day==s.Stop && !checkRecovery && season.Active==(active!=null);
+        if (s.Task==HolidayTask.IntakeRouting) return singleIntakeComplete==day;
         if (s.Task==HolidayTask.JulyPromotions)
             return julyTest && !season.Active && julyDispatched && julyChecked && plan.Length==commands.Count;
         if (!s.IntakeReady(season,intakeVerified,active==null?null:season.Excluded) || db==null || inter==0) return false;
         // Re-read the live order after the exchange and just before resuming.
         var rows=db.Snapshot(inter);
         if (active!=null && !active.SequenceEqual(rows)) return false;
+        if (Cycle.Dynamic) return season.Active
+            ? rows.Any(r=>r.Temporary) && rows.All(r=>r.F.Parent!=season.Excluded || !r.Temporary)
+            : rows.All(r=>!r.Temporary);
         return rows.All(r=>r.Temporary==(season.Active && r.F.Parent!=season.Excluded));
     }
     bool OwnReference(GoOnHolidayReference? r)=>r!=null &&
@@ -137,7 +147,10 @@ public sealed partial class Plugin {
         tripBindings!.Set(ref key,value,Bindings.SetFlags.Default);
     }
     void CancelBreak(string reason) {
+        ClearHolidayReview();
+        ReleaseRestorationCard("holiday cancelled");
         if(split!=null) Log.LogInfo($"TRIP cancel {reason}");
+        processingReturnRequested=default; processingReviewReturn=false;
         awaitingStart=confirmedAway=false; observedDate=default; changedAt=0;
         split=nextLeg=null; step=0; backSince=stepAt=0; acceptedReturn=default;
         originalSettings=Array.Empty<int>();
@@ -151,6 +164,11 @@ public sealed partial class Plugin {
             int mode=p.ValueOf("ReturnDateType");
             var until=ReadDate(p.Field("ReturnDate").Value);
             p.Log.LogInfo($"TRIP selected mode={mode} start={p.day:yyyy-MM-dd} until={until:yyyy-MM-dd}");
+            if (p.HolidayBoundaryTrial || p.HolidayMoveTrial) {
+                if (mode==SpecificDate && until>p.day)
+                    p.ArmHolidayBoundary(until,actor,session);
+                return true;
+            }
             if(mode!=SpecificDate || p.NextLeg(until,actor,session) is not {} candidate ||
                 p.ValueOf("CanConfirm")!=1 || ReadDate(p.Field("EarliestReturnDate").Value)>candidate.Stop ||
                 ReadDate(p.Field("LatestReturnDate").Value)<candidate.Until) return true;
@@ -187,7 +205,9 @@ public sealed partial class Plugin {
             // Arm the new leg before the native event so a synchronous notification
             // can only acknowledge that leg. Never carry the previous return date.
             split=nextLeg; nextLeg=null; acceptedReturn=observedDate=default;
+            processingReturnRequested=default; processingReviewReturn=false;
             step=0; backSince=stepAt=changedAt=0;
+            BeginRestorationCardHandoff();
         }
         restarting=true;
         try {
@@ -204,6 +224,16 @@ public sealed partial class Plugin {
         if (tripBindings==null || !tripNodes.TryGetValue(field,out var key) ||
             !tripBindings.TryGetNode(ref key,out var node) || node.Name!=field) return default;
         return ReadDate(node.Value);
+    }
+
+    static bool StopInput() {
+        // Only observe input on the game's own focused window at a scheduled
+        // return. No keys are sent, no user input is consumed or recorded.
+        if(!UnityEngine.Application.isFocused)return false;
+        var mouse=UnityEngine.InputSystem.Mouse.current;
+        var keys=UnityEngine.InputSystem.Keyboard.current;
+        return mouse?.leftButton.wasPressedThisFrame==true || mouse?.rightButton.wasPressedThisFrame==true ||
+            keys?.anyKey.wasPressedThisFrame==true;
     }
 
     void ContinueBreak() {
@@ -223,6 +253,9 @@ public sealed partial class Plugin {
             Depart(s,false);
             return;
         }
+        if(Cycle.JulyTrial && s.UserTookOver(day,day==s.Stop && StopInput())) {
+            CancelBreak("user input at scheduled return");return;
+        }
         if(!Idle()) {
             // When the loaded save already holds exactly this return date, FM
             // may not publish a change. Read the bound date during the trip.
@@ -234,22 +267,39 @@ public sealed partial class Plugin {
             }
             backSince=0; return;
         }
+        if (processingReturnRequested!=default && day<s.Stop &&
+            s.AtProcessingReviewReturn(processingReturnRequested,day) is {} early) {
+            split=s=early;
+            processingReturnRequested=default;
+            processingReviewReturn=true;
+            Log.LogInfo($"TRIP review return {day:yyyy-MM-dd} original={s.Until:yyyy-MM-dd}.");
+        }
         if(day<s.Stop) {
             if (day>s.Started) CancelBreak("early return");
             return;
         }
         if (backSince==0) backSince=now;
-        if (now-backSince>12000) {CancelBreak("timeout, leave FM idle");return;}
+        if (now-backSince>(s.Task==HolidayTask.IntakeRouting || springReader!=null || youthReader!=null?100000:12000)) {CancelBreak("timeout, leave FM idle");return;}
         if (now-backSince<1800 || !CheckTripContext() || trip!=null || now-stepAt<300 || !WorkVerified(s)) return;
         var readBack=CurrentReturn();
-        if (!s.ConfirmedStop(day,acceptedReturn,confirmedAway,readBack)) {
+        if (!processingReviewReturn && !s.ConfirmedStop(day,acceptedReturn,confirmedAway,readBack)) {
             CancelBreak($"unconfirmed stop, event={acceptedReturn:yyyy-MM-dd} read={readBack:yyyy-MM-dd} away={confirmedAway}");return;
         }
-        if (acceptedReturn==default && step==0) Log.LogInfo($"TRIP verified unchanged date {readBack:yyyy-MM-dd} at return.");
+        if (!processingReviewReturn && acceptedReturn==default && step==0)
+            Log.LogInfo($"TRIP verified unchanged date {readBack:yyyy-MM-dd} at return.");
         if(!SamePreferences()) {
             CancelBreak("other holiday choices changed");return;
         }
         if (step==0) {
+            bool waiting=springReader!=null || youthReader!=null;
+            if(s.Task==HolidayTask.YouthReview && !ReviewAtStop(s))return;
+            if(s.Task==HolidayTask.YouthFollow) {
+                pendingFollow=default;
+                ObserveReturns();
+            }
+            if(!ObserveSpringBreak())return;
+            if(waiting)backSince=Environment.TickCount64;
+            if(!Idle() || !CheckTripContext() || !SamePreferences()){CancelBreak("changed after observation");return;}
             nextLeg=NextLeg(s.Until,s.Actor,s.Session);
             if (ReadDate(Field("EarliestReturnDate").Value)>(nextLeg?.Stop??s.Until) ||
                 ReadDate(Field("LatestReturnDate").Value)<s.Until) {CancelBreak("outside allowed dates");return;}

@@ -6,24 +6,45 @@ public sealed partial class Plugin {
         var now=Environment.TickCount64;
         if(!career || blocked || initial==null || !Idle() || !managerKnown || control==null ||
             control.m_gameManagersOnClient.Value!=1 || tabs==null || tabs.m_hasNoCurrentManager ||
-            liveHuman==null || sessionId==null || job==Job.Country) { nextBind=0;return; }
-        if(nextBind==0) {nextBind=now+1200;return;}
-        if(now<nextBind) return;
-        nextBind=now+3000;
-        var current=new ClubLists();
+            liveHuman==null || sessionId==null || job==Job.Country) {
+            nextBind=0;
+            reload?.Due(now,false);
+            return;
+        }
+        if(reload!=null) {
+            if(!reload.Due(now,true))return;
+            Log.LogInfo("RELOAD verifying society identities once before OK.");
+        } else {
+            if(nextBind==0) {nextBind=now+1200;return;}
+            if(now<nextBind) return;
+            nextBind=now+3000;
+        }
+        if(calendarVerificationFailed)throw new InvalidDataException("Career database calendar was not verified");
+        var actor=liveHuman; var token=sessionId; var started=day;
+        var current=new ClubLists { Reloaded=reload!=null };
         var employer=CareerMap.Outside(initial,selected);
         var found=current.Schools(checkRecovery,employer);
+        Log.LogInfo($"CAREER scan count={found.Count} beyond11MiB={current.BeyondOriginalRange} lastKiB={current.LargestOffset/1024} elapsedMs={Environment.TickCount64-now}.");
+        if(found.Count!=Academy.All.Length) {
+            var missing=Academy.All.Where(a=>!found.ContainsKey(a.Parent)).Select(a=>a.Name);
+            throw new InvalidDataException($"Found {found.Count}/{Academy.All.Length}. Missing "+string.Join(", ",missing));
+        }
         var mapping=current.BindCareer(found,employer);
         if (!mapping.Matches(initial,selected)) {
+            if(reload!=null)throw new InvalidDataException("Reload manager does not match.");
             Warn("CAREER live manager differs from the save or belongs to an unsupported club.");
             return;
         }
         var anchor=found[1135].Address;
         var rows=current.Snapshot(anchor);
         if(!Idle() || !career || !managerKnown || job==Job.Country || tabs.m_hasNoCurrentManager ||
-            control.m_gameManagersOnClient.Value!=1 || !mapping.Matches(initial,selected)) return;
+            control.m_gameManagersOnClient.Value!=1 || !mapping.Matches(initial,selected) ||
+            actor!=liveHuman || token!=sessionId || day!=started) {
+            if(reload!=null)throw new InvalidDataException("Reload changed during verification.");
+            return;
+        }
         if(rows.Any(r=>r.Temporary) && !Resume(rows))
-            throw new InvalidDataException("Temporary March order without a matching ticket");
+            throw new InvalidDataException("Temporary intake order without a matching ticket");
         db=current;
         inter=anchor;
         cachedSchools=found;
@@ -32,7 +53,8 @@ public sealed partial class Plugin {
         season.Career=mapping;
         BindProfileTabs(found);
         season.Mode=Mode.Annual;
-        holidayEnabled=julyTest=true;
+        holidayEnabled=julyTest=!ProcessingProbe;
+        reload?.Finish(true,found.Count,found.Values.Sum(s=>s.Sides.Count-1),juneSession);
         Log.LogInfo($"CAREER ready {day:yyyy-MM-dd} schools={found.Count} protected={season.Protection(selected)} unemployed={selected is null or <0} recovery={active!=null}.");
     }
 

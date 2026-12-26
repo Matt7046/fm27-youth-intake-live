@@ -6,7 +6,7 @@ from collections import Counter,defaultdict
 import fmsave
 def get_hash(file):
     with file.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
-def extract(path,day,teams,*,review=False):
+def extract(path,day,teams,*,review=False,youth_folder=None):
     start=day.year if day.month>=7 else day.year-1
     digest=get_hash(path)
     with warnings.catch_warnings(record=True)as problems,fmsave.open(path)as game:
@@ -61,6 +61,21 @@ def extract(path,day,teams,*,review=False):
         serie_a = ({t:u for d,t,u,p in scope if d=='A'} if scope else
                    first_teams(game,start) if (day.month,day.day)==(6,30) else None)
         info=[str(e.message)[:96]for e in problems]
+        # Youth evidence is independent of the established contract table.
+        # An unsupported U18 calendar must not expand the June scope.
+        if review and youth_folder is not None:
+            try:
+                from youth_snapshot import snapshot, store_snapshot, store_intake, store_ratings
+                youth_levels={}
+                ratings={} if 3 <= day.month <= 5 else None
+                youth=snapshot(game,start,scope,sides,clubs,u23,stable,levels=youth_levels,ratings=ratings)
+                store_snapshot(youth_folder,day,digest,youth)
+                store_intake(youth_folder,day,digest,ids,youth_levels,youth[1])
+                if ratings is not None:
+                    store_ratings(youth_folder,day,digest,ratings,youth[1])
+            except Exception as exc:
+                (youth_folder/'youth-error.txt').write_text(
+                    type(exc).__name__+' '+str(exc)[:240],encoding='utf-8')
         gates=[label+'.'+g.name for label,item in game.reader_checks().items() for g in item.gates if g.applied and not g.passed]
     if get_hash(path)!=digest:raise ValueError('save changed')
     return dict(date=str(day),sha=digest,year=start,players=items,warnings=info,gates=gates,serie_a=serie_a,scope=scope,levels=levels)

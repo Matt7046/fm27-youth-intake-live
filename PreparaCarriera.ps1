@@ -5,6 +5,7 @@ param(
     [string]$NomeCopia,
     [string]$BepInEx,
     [string]$CartellaPartite,
+    [switch]$SoloNuova,
     [switch]$Controlla
 )
 $ErrorActionPreference='Stop'
@@ -86,6 +87,16 @@ if ($old) {
     }
 }
 $ticket="$registry.$name.season"
+if ($SoloNuova) {
+    if ($old -or $registered) {throw 'La copia o il suo registro esistono gia. Preparazione automatica annullata.'}
+    foreach ($slot in @($name)+$rotated) {
+        if (Test-Path -LiteralPath "$registry.$slot.season") {throw 'Registro stagionale gia presente.'}
+    }
+    if ((Test-Path -LiteralPath $registry) -and
+        ((Get-Item -LiteralPath $registry).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'Il registro carriere non e un file locale normale.'
+    }
+}
 $hash=(Get-FileHash -LiteralPath $source.FullName -Algorithm SHA256).Hash
 $same=$old -and (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -eq $hash
 if (!$registered -or !$same) {

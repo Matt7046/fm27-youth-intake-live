@@ -1,3 +1,15 @@
+# Youth Intake Live 0.17.0
+
+Plugin opzionale Windows x64 per Italian Youth Revolution 0.96.0. Al primo salvataggio locale può creare e aprire la copia YIL. A ogni caricamento della copia mostra l’esito della verifica delle affiliate. Il 30 luglio riunisce i passaggi di categoria, l’assegnazione della nuova leva e il controllo portieri. La revisione dei contratti continua a usare i normali salvataggi di FM dal 1° giugno.
+
+Optional Windows x64 plugin for Italian Youth Revolution 0.96.0. On the first local save it can create and open a YIL copy. Each load shows the affiliate check. On 30 July it combines age-group moves, intake routing and goalkeeper checks. Contract reviews continue to use normal FM saves from 1 June.
+
+[Guida italiana](GUIDA-LOCALE.md) · [English setup](SETUP-EN.md) · [Report del collaudo / Test report](https://colorsdev.tech/fm27-italian-youth-revolution/#collaudo)
+
+---
+
+## Versioni precedenti / Previous releases
+
 # Youth Intake Live 0.16.1
 
 [Collaudo 2026–2036](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.95.0/COLLAUDO-095-2026-2036.md) · [Ten-season results](https://github.com/Matt7046/fm27-italian-youth-revolution/blob/V.0.95.0/TEST-095-2026-2036.md)

@@ -1,4 +1,62 @@
 using ColorsDev.FM27.YouthIntakeLive;
+if(args.Length==4 && args[0]=="--spring-reader") {
+    var save=SaveSummary.Load(args[1],out var identity);
+    using var check=new ReviewRun(args[2],ReviewRun.Digest(args[2]),args[3],args[1],save.Date,identity,save.Club,true,true);
+    if(!check.WaitForResult(90000))throw new Exception("Reader timeout");
+    var snapshot=check.Spring();
+    bool blocked=false;
+    try{check.Result();}catch(InvalidDataException){blocked=true;}
+    if(!blocked)throw new Exception("Spring authorized contract table");
+    Console.WriteLine($"Spring {snapshot.Day:yyyy-MM-dd} teams={snapshot.Snapshot.Families.Count} known={snapshot.Known.Count} no-contracts={blocked}");
+    return;
+}
+if(args.Length==2 && args[0]=="--trial-family") {
+    var save=SaveSummary.Load(args[1],out var identity);
+    if(!save.Unemployed)throw new InvalidDataException("This trial requires an unemployed manager");
+    Console.WriteLine($"{save.Date:yyyyMMdd} {ReviewRun.Family(Path.GetFileName(args[1]),identity)}");
+    return;
+}
+if(args.Length==6 && args[0]=="--keeper-reader") {
+    var summary=SaveSummary.Load(args[1],out var career);
+    if(!summary.Unemployed)throw new InvalidDataException("This replay requires an unemployed manager");
+    var root=Path.Combine(args[5],ReviewRun.Family(Path.GetFileName(args[1]),career));
+    foreach(var file in new[]{args[1],args[2]}) {
+        var stamp=SaveSummary.Load(file,out var id);
+        if(id!=career || !stamp.Unemployed || Path.GetFileName(file)!=Path.GetFileName(args[1]))
+            throw new InvalidDataException("Different save family");
+        using var run=new ReviewRun(args[3],args[4],root,file,stamp.Date,id,stamp.Club,true);
+        if(!run.WaitForResult(90000))throw new Exception("Reader timeout");
+        run.Result();
+        var snap=run.Youth();
+        snap.CheckCalendar(run.Scope);
+        Console.WriteLine($"{stamp.Date:yyyy-MM-dd} teams={snap.Families.Count}");
+        foreach(var hint in run.PreviewIntake(snap,-1))Console.WriteLine(hint.Line);
+    }
+    return;
+}
+if(args.Length==3 && args[0]=="--keeper-day") {
+    KeeperChecks.LivePair(args[1],args[2]);
+    return;
+}
+if(args.Length==3 && args[0]=="--keeper-preview") {
+    var path=Path.Combine(args[1],"YIL - osservazione.fm");
+    var job=SaveSummary.Load(path,out var career);
+    if(!job.Unemployed)throw new InvalidDataException("This replay requires an unemployed manager");
+    IntakeObservation Load(string dir)=>IntakeObservation.FromReview(Path.Combine(dir,"review"),
+        Path.Combine(dir,"YIL - osservazione.fm"),career,job.Club);
+    var earlier=Load(args[1]);
+    var later=Load(args[2]);
+    foreach(var hint in later.Preview(earlier,-1))Console.WriteLine(hint.Line);
+    return;
+}
+if(args.Length==2 && args[0]=="--keeper-replay") {
+    KeeperChecks.Replay(args[1]);
+    return;
+}
+if(args.Length==4 && args[0]=="--youth") {
+    YouthChecks.Replay(args[1],args[2],args[3]);
+    return;
+}
 if (args.Length==7 && args[0]=="--reader") {
     var file=new FileInfo(args[1]);
     var summary=SaveSummary.Load(file.FullName,out var identity);
@@ -110,13 +168,14 @@ void Confirm(bool pass,string name) {
     Console.WriteLine("OK "+name); n++;
 }
 var march=new DateTime(2027,3,3);
-Confirm(Cycle.Decide(march,true,false,false,false,empty)==Plan.Observe,"unarmed");
-Confirm(Cycle.Decide(march,false,true,false,false,empty)==Plan.Observe,"busy");
-Confirm(Cycle.Decide(march,true,true,false,false,empty)==Plan.Prepare,"prepare once");
-Confirm(Cycle.Decide(march,true,true,false,false,complete)==Plan.Observe,"already signed");
-Confirm(Cycle.Decide(march,true,true,false,false,empty[..3])==Plan.Observe,"one club missing");
-Confirm(Cycle.Decide(march.AddYears(1),true,true,false,false,empty)==Plan.Prepare,"next year");
-Confirm(Cycle.Decide(march.AddYears(-1),true,true,false,false,empty)==Plan.Observe,"before supported season");
+var startMarch=new DateTime(2027,3,15);
+Confirm(Cycle.Decide(startMarch,true,false,false,false,empty)==Plan.Observe,"unarmed");
+Confirm(Cycle.Decide(startMarch,false,true,false,false,empty)==Plan.Observe,"busy");
+Confirm(Cycle.Decide(startMarch,true,true,false,false,empty)==Plan.Prepare,"prepare once");
+Confirm(Cycle.Decide(startMarch,true,true,false,false,complete)==Plan.Observe,"already signed");
+Confirm(Cycle.Decide(startMarch,true,true,false,false,empty[..3])==Plan.Observe,"one club missing");
+Confirm(Cycle.Decide(startMarch.AddYears(1),true,true,false,false,empty)==Plan.Prepare,"next year");
+Confirm(Cycle.Decide(startMarch.AddYears(-1),true,true,false,false,empty)==Plan.Observe,"before supported season");
 Confirm(Cycle.Decide(march.AddDays(19),true,true,false,false,empty)==Plan.Observe,"too late");
 Confirm(Cycle.Decide(march.AddDays(19),true,false,true,false,complete)==Plan.Observe,"wait after Inter intake");
 Confirm(Cycle.Decide(march.AddDays(25),true,false,true,false,missing)==Plan.Observe,"partial cohort");
@@ -129,7 +188,7 @@ Confirm(Cycle.ProtectedClub(28903)==1099,"Milan U18 manager");
 Confirm(Cycle.ProtectedClub(-1)==0,"unemployed");
 Confirm(Cycle.ProtectedClub(12345)==0,"another club");
 Confirm(Cycle.Decide(new(2027,4,3),true,false,true,false,missing,1135)==Plan.Restore,"ignore Inter user contracts");
-Confirm(Cycle.Decide(march,true,false,true,true,empty)==Plan.Cancel,"manual stop");
+Confirm(Cycle.Decide(startMarch,true,false,true,true,empty)==Plan.Cancel,"manual stop");
 var annual=new Season{Mode=Mode.Annual};
 Confirm(!ManagerCheck.Ready(Job.Unknown,true,null,false),"no team without job signal");
 Confirm(!ManagerCheck.Ready(Job.Unemployed,false,null,false),"job alone insufficient");
@@ -139,42 +198,42 @@ Confirm(!ManagerCheck.Ready(Job.Club,true,null,true),"missing club, even with ma
 Confirm(!ManagerCheck.Ready(Job.Unemployed,true,907,true),"stale unemployed signal");
 Confirm(ManagerCheck.Ready(Job.Club,true,907,false),"human club preserved");
 Confirm(!ManagerCheck.Ready(Job.Country,true,null,false),"international manager not unemployed");
-Confirm(!annual.Due(new(2028,2,29)) && annual.Due(march),"season start boundary");
+Confirm(!annual.Due(new(2028,2,29)) && annual.Due(startMarch),"season start boundary");
 var route=new Season{Mode=Mode.Annual};
 route.Started(2027,0);
 Confirm(!route.Due(new(2027,3,25)) && route.Due(new(2027,3,26)) && route.Due(new(2027,4,3)),"restore boundary");
 route.Restored();
-Confirm(!route.Due(march) && route.Due(march.AddYears(1)),"no duplicate boundary");
+Confirm(!route.Due(startMarch) && route.Due(startMarch.AddYears(1)),"no duplicate boundary");
 Plan Run(DateTime date, Counts[] stats, int? actor=907,bool known=true,int managers=1,bool idle=true)
     =>annual.PlanFor(date,idle,false,managers,known,actor,stats);
-Confirm(Run(march,empty,known:false)==Plan.Observe,"no human-team signal");
-Confirm(Run(march,empty,managers:2)==Plan.Observe,"multiple managers");
-Confirm(Run(march,empty,idle:false)==Plan.Observe,"processing");
-Confirm(Run(march,empty)==Plan.Prepare,"Inter annual");
+Confirm(Run(startMarch,empty,known:false)==Plan.Observe,"no human-team signal");
+Confirm(Run(startMarch,empty,managers:2)==Plan.Observe,"multiple managers");
+Confirm(Run(startMarch,empty,idle:false)==Plan.Observe,"processing");
+Confirm(Run(startMarch,empty)==Plan.Prepare,"Inter annual");
 annual.Started(2027,1135);
-Confirm(Run(march,empty,actor:881)==Plan.Cancel,"changes club");
-Confirm(Run(march,empty,managers:2)==Plan.Cancel,"manager joins");
-Confirm(Run(march,empty,known:false)==Plan.Cancel,"binding lost");
-Confirm(Run(march,empty)==Plan.Observe,"no second flip");
+Confirm(Run(startMarch,empty,actor:881)==Plan.Cancel,"changes club");
+Confirm(Run(startMarch,empty,managers:2)==Plan.Cancel,"manager joins");
+Confirm(Run(startMarch,empty,known:false)==Plan.Cancel,"binding lost");
+Confirm(Run(startMarch,empty)==Plan.Observe,"no second flip");
 Confirm(Run(new(2027,3,26),missing)==Plan.Restore,"three CPU intakes enough");
 annual.Restored();
-Confirm(Run(march,empty)==Plan.Observe,"no reactivation same season");
+Confirm(Run(startMarch,empty)==Plan.Observe,"no reactivation same season");
 Confirm(Run(new(2028,2,29),empty)==Plan.Observe,"February 29");
-Confirm(Run(new(2028,3,1),empty,actor:881)==Plan.Prepare,"second season new manager");
+Confirm(Run(new(2028,3,15),empty,actor:881)==Plan.Prepare,"second season new manager");
 annual.Started(2028,1106);
 Confirm(Run(new(2028,3,26),missing,actor:881)==Plan.Observe,"Inter now counted");
 Confirm(Run(new(2028,4,1),missing,actor:881)==Plan.RestoreLate,"incomplete season");
 Confirm(Run(new(2029,3,1),complete,actor:881)==Plan.RestoreLate,"holiday into next year");
 annual.Restored();
 Confirm(Run(new(2029,3,15),empty,actor:null)==Plan.Prepare,"confirmed unemployed");
-Confirm(Run(new(2029,3,16),empty)==Plan.Observe,"late March lockout");
+Confirm(Run(new(2029,3,17),empty)==Plan.Observe,"late March lockout");
 annual.Mode=Mode.Once;
 annual.Started(2029,0);
 annual.Restored();
-Confirm(Run(new(2030,3,2),empty)==Plan.Observe,"once remains once");
+Confirm(Run(new(2030,3,15),empty)==Plan.Observe,"once remains once");
 annual.Mode=Mode.Annual;
 for (int y=2030;y<=2104;y++) {
-    if(Run(new(y,3,1),empty)!=Plan.Prepare) throw new Exception($"prepare {y}");
+    if(Run(new(y,3,15),empty)!=Plan.Prepare) throw new Exception($"prepare {y}");
     annual.Started(y,1135);
     if(Run(new(y,4,3),missing)!=Plan.Restore) throw new Exception($"restore {y}");
     annual.Restored();
@@ -279,6 +338,23 @@ var four=two with {Person=76546,Unique=792,Parent=roma.Parent,Current=roma.U20};
 var batch=new[]{one,two,three,four};
 Confirm(Academy.All.Length==37 && Academy.All.Count(a=>a.U23!=0)==4,"Italian pairs and B teams");
 Confirm(Academy.All.SelectMany(a=>new[]{a.Parent,a.U23,a.U20,a.U18}).Where(uid=>uid!=0).Distinct().Count()==115,"no shared teams");
+var routingJuventus=Academy.All.Single(a=>a.Parent==1139);
+var routingStart=new DateTime(2035,7,17);
+var routingCohort=Enumerable.Range(1,14).Select(id=>new Registration(id,id+1000,routingJuventus.Parent,
+    routingJuventus.Parent,new(2019,2,1),routingStart,routingStart.AddYears(2),true)).ToArray();
+Confirm(IntakeRouting.VerifiedCohort(routingCohort),"Juventus 2035 cohort is signed");
+Confirm(routingCohort.All(row=>!IntakeRouting.VerifiedYouthSource(routingJuventus,row,1000)),
+    "Juventus 2035 senior-only registrations do not enter the youth transaction");
+var routingInter=Academy.All.Single(a=>a.Parent==1135);
+var routingYouth=routingCohort[0] with {Parent=routingInter.Parent,Current=routingInter.U20};
+Confirm(IntakeRouting.VerifiedYouthSource(routingInter,routingYouth,1000),"verified Inter youth route remains eligible");
+Confirm(!IntakeRouting.VerifiedYouthSource(routingInter,routingCohort[0],1000),"intake cannot move across clubs");
+Confirm(IntakeRouting.VerifiedYouthSource(routingInter,routingYouth with {Current=routingInter.U23},1000) &&
+    !IntakeRouting.VerifiedYouthSource(routingInter,routingYouth with {Current=routingInter.U23,Unique=999},1000),
+    "only a newly verified U23 player can enter the intake route");
+Confirm(!IntakeRouting.VerifiedCohort(routingCohort.Take(4).ToArray()) &&
+    !IntakeRouting.VerifiedCohort(routingCohort.Append(routingCohort[0] with {Start=routingStart.AddDays(1)}).ToArray()),
+    "small and mixed-date intake cohorts are deferred independently");
 Confirm(Graduation.Plan(july,batch).Length==4 && Graduation.Plan(july,new[]{four}).Single().Destination==roma.Parent,
     "without U23 an over-age U20 goes to the first team");
 Confirm(Graduation.Plan(july.AddDays(-1),batch).Length==0 && Graduation.Plan(july.AddDays(1),batch).Length==0,"July 2 only");
@@ -373,23 +449,63 @@ Confirm(HolidayLeg.Plan(new(2026,12,4),july.AddDays(4),345,8,null,1)?.Stop==july
         HolidayLeg.Plan(leave,july.AddDays(4),345,8,907,2)==null,"new year supported, indefinite and multiplayer holidays excluded");
 var december=new DateTime(2027,12,4);
 var endWinter=new DateTime(2028,4,3);
-var prepareDay=new DateTime(2028,3,4);
+var prepareDay=new DateTime(2028,3,15);
 var reviewDay=new DateTime(2028,3,26);
 var restoreDay=new DateTime(2028,4,1);
 var julyStop=new DateTime(2028,7,2);
 var cpuSeason=new Season{Mode=Mode.Annual};
 HolidayLeg? Next(DateTime start, DateTime end,Season state,int? team=null,bool julyEnabled=false)=>
     HolidayLeg.Plan(start,end,345,8,team,1,state,julyEnabled);
+// Exercise the real holiday planner and the idle gate with one continuing
+// season state. These are calendar tests, not predictions of FM's intake.
+var centuries=new Season{Mode=Mode.Annual};
+for(int yr=2027;yr<=2399;yr++) {
+    var start=new DateTime(yr,3,15);
+    var reviewDate=new DateTime(yr,3,26);
+    var end=new DateTime(yr,4,3);
+    var leg=Next(new(yr-1,12,1),end,centuries);
+    if(leg?.Stop!=start || leg.Task!=HolidayTask.PrepareIntake ||
+        centuries.Due(start.AddDays(-1)) || !centuries.Due(start) ||
+        !centuries.Due(start.AddDays(1)) || centuries.Due(start.AddDays(2)))
+        throw new Exception($"March window {yr}");
+    for(int i=1;i<=31;i++) {
+        var day=new DateTime(yr,3,i);
+        var expected=i is 15 or 16 ? Plan.Prepare : Plan.Observe;
+        if(centuries.PlanFor(day,true,false,1,true,null,empty)!=expected ||
+           Cycle.Decide(day,true,true,false,false,empty)!=expected)
+            throw new Exception($"manual March gate {day}");
+    }
+    if(Next(start,end,centuries)?.Stop!=start.AddDays(1) ||
+        Next(start.AddDays(1),end,centuries)!=null ||
+        centuries.PlanFor(start.AddDays(1),true,false,1,true,null,complete)!=Plan.Observe)
+        throw new Exception($"missed or late preparation {yr}");
+    centuries.Started(yr,0);
+    if(Next(start,end,centuries)?.Stop!=reviewDate ||
+        centuries.PlanFor(reviewDate,true,false,1,true,null,complete)!=Plan.Restore ||
+        centuries.PlanFor(reviewDate,true,false,1,true,null,missing)!=Plan.Observe ||
+        Next(reviewDate,end,centuries)?.Stop!=new DateTime(yr,4,1) ||
+        centuries.PlanFor(new(yr,4,1),true,false,1,true,null,missing)!=Plan.RestoreLate)
+        throw new Exception($"March recovery {yr}");
+    centuries.Restored();
+    if(centuries.Due(start) || Next(start,end,centuries)!=null)
+        throw new Exception($"repeated March {yr}");
+}
+Confirm(centuries.CompletedYear==2399,"373 seasons from 2027, manual and holiday March windows");
+var legacy=new Season{Mode=Mode.Annual};
+legacy.Started(2027,0);
+Confirm(legacy.PlanFor(new(2027,3,4),true,false,1,true,null,empty)==Plan.Observe &&
+    legacy.PlanFor(new(2027,3,26),true,false,1,true,null,complete)==Plan.Restore,
+    "recover an earlier build's active March 4 exchange");
 var winter=Next(december,endWinter,cpuSeason)!;
 Confirm(winter.Stop==prepareDay && winter.Task==HolidayTask.PrepareIntake && winter.Until==endWinter,
-    "Dec to Apr schedules only March 4 at first");
+    "Dec to Apr schedules only March 15 at first");
 Confirm(!winter.IntakeReady(cpuSeason,prepareDay,null) && !winter.IntakeReady(cpuSeason,default,0),
     "no vacation restart on an unverified intake");
 Confirm(Next(december,prepareDay,cpuSeason)==null && Next(december,prepareDay.AddDays(-1),cpuSeason)==null &&
     Next(december,endWinter,new Season())==null,"do not extend a short holiday or interrupt monitor mode");
 Confirm(Next(prepareDay,reviewDay,cpuSeason)?.Stop==prepareDay.AddDays(1) &&
     Next(new(2028,3,14),endWinter,cpuSeason)?.Stop==new DateTime(2028,3,15) &&
-    Next(new(2028,3,15),endWinter,cpuSeason)==null,"honour March activation window");
+    Next(new(2028,3,16),endWinter,cpuSeason)==null,"honour March activation window");
 Confirm(cpuSeason.PlanFor(prepareDay,true,false,1,true,null,empty)==Plan.Prepare,"unemployed intake before resuming");
 cpuSeason.Started(2028,0);
 Confirm(winter.IntakeReady(cpuSeason,prepareDay,0) && !winter.IntakeReady(cpuSeason,prepareDay.AddDays(-1),0) &&
@@ -425,9 +541,9 @@ Confirm(coachedReview.IntakeReady(coachedSeason,reviewDay,null) &&
     Next(reviewDay,coachedPrep.Until,coachedSeason,907,true)?.Stop==julyStop,
     "skip April after successful restore, include coached club in July");
 Confirm(Next(julyStop,coachedPrep.Until,coachedSeason,907,true)==null &&
-    Next(julyStop,new(2029,4,3),coachedSeason,907,true)?.Stop==new DateTime(2029,3,4),
+    Next(julyStop,new(2029,4,3),coachedSeason,907,true)?.Stop==new DateTime(2029,3,15),
     "original end and another March in the next season");
-Confirm(Next(december,endWinter,coachedSeason)==null && Next(december,endWinter.AddYears(1),cpuSeason)?.Stop==new DateTime(2029,3,4),
+Confirm(Next(december,endWinter,coachedSeason)==null && Next(december,endWinter.AddYears(1),cpuSeason)?.Stop==new DateTime(2029,3,15),
     "skip completed season and continue in the next one");
 VerifyExtendedSeasons(Confirm);
 foreach (int teamIndex in new[]{-1,907,27494,28871,28900,874,881,910}) {
@@ -454,6 +570,10 @@ Rows.VerifyJuly(Confirm,true);
 Rows.VerifyJuly(Confirm,true,true);
 Rows.VerifyCareer(Confirm);
 JuneChecks.Verify(Confirm);
+YouthChecks.Run(Confirm);
+KeeperChecks.Run(Confirm);
+ReloadChecks.Run(Confirm);
+TrialJuly.Run(Confirm);
 Console.WriteLine($"{n} tests passed");
 
 static void VerifyExtendedSeasons(Action<bool,string> expect) {
@@ -475,7 +595,7 @@ static void VerifyExtendedSeasons(Action<bool,string> expect) {
                    "reject more than ten calendar years from "+first);
             var due=new List<(DateTime When,HolidayTask Task)>();
             for (int year=first.Year;year<=target.Year;year++) {
-                due.Add((new(year,3,4),HolidayTask.PrepareIntake));
+                due.Add((new(year,3,15),HolidayTask.PrepareIntake));
                 due.Add((new(year,3,26),HolidayTask.ReviewIntake));
                 if(lateRestore) due.Add((new(year,4,1),HolidayTask.RestoreOrder));
                 due.Add((new(year,7,2),HolidayTask.JulyPromotions));
@@ -501,7 +621,7 @@ static void VerifyExtendedSeasons(Action<bool,string> expect) {
     var fresh=new Season{Mode=Mode.Annual};
     var leap=new DateTime(2028,2,29);
     expect(HolidayLeg.Plan(start,start.AddYears(10).AddDays(1),345,8,null,1,fresh)==null &&
-        HolidayLeg.Plan(leap,new(2038,2,28),345,8,null,1,fresh)?.Stop==new DateTime(2028,3,4) &&
+        HolidayLeg.Plan(leap,new(2038,2,28),345,8,null,1,fresh)?.Stop==new DateTime(2028,3,15) &&
         HolidayLeg.Plan(leap,new(2038,3,1),345,8,null,1,fresh)==null,"ten calendar years including leap day");
     foreach (var a in Academy.All) {
         var date=new DateTime(2027,7,2);

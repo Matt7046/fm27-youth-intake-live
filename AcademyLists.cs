@@ -8,15 +8,22 @@ internal sealed partial class ClubLists {
         internal Dictionary<int,int> ProfileRows {get;init;}=new();
     }
     long PersonTag => squadTag+0x530;
+    internal bool Reloaded {get;init;}
+    internal int BeyondOriginalRange {get;private set;}
+    internal long LargestOffset {get;private set;}
     internal Dictionary<int,School> Schools(bool recoverOrder=false,(int Club,int Team)? employer=null,Dictionary<int,Academy>? calendar=null) {
         var wanted=calendar??Academy.All.ToDictionary(a=>a.Parent);
         int outsideMatches=0;
+        BeyondOriginalRange=0;
+        LargestOffset=0;
         var found=new Dictionary<int,School>();
         var pattern=BitConverter.GetBytes(clubTag);
         byte[] block=new byte[512*1024];
         for(long a=65536;VirtualQuery(a,out var r,48)==48 && r.Size>0 && r.Start+r.Size>a;a=r.Start+r.Size) {
             if (r.State!=0x1000 || r.Type!=0x20000 || r.Protection!=4) continue;
-            long hi=Math.Min(r.Start+r.Size,r.Allocation+11*1024*1024);
+            // Reloads can place club records beyond the first-load window.
+            // Still do one pass and check uniqueness over the entire range.
+            long hi=Math.Min(r.Start+r.Size,r.Allocation+(Reloaded?64L:11L)*1024*1024);
             for(long x=r.Start;x<hi;x+=block.Length) {
                 int count=(int)Math.Min(block.Length,hi-x);
                 if (!Copy(x,block,count)) continue;
@@ -40,6 +47,9 @@ internal sealed partial class ClubLists {
                     try { school=Resolve(academy,x+i,recoverOrder,calendar!=null); }
                     catch(InvalidOperationException) { continue; }
                     Check(found.TryAdd(uid,school),"Ambiguous academy "+academy.Name);
+                    long offset=x+i-r.Allocation;
+                    if(offset>=11*1024*1024)BeyondOriginalRange++;
+                    LargestOffset=Math.Max(LargestOffset,offset);
                 }
             }
         }

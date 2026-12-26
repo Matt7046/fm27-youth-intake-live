@@ -45,6 +45,17 @@ internal sealed record Academy(string Name,int Parent,int U18,int U20,int U23) {
 
 internal readonly record struct Registration(int Person,int Unique,int Parent,int Current, DateTime Birth,DateTime Start,DateTime End,bool Attached);
 internal readonly record struct Promotion(Registration Player,int Destination);
+
+internal static class IntakeRouting {
+    internal static bool VerifiedCohort(Registration[] players) =>
+        players.Length>=5 && players.Select(player=>player.Start).Distinct().Count()==1;
+
+    internal static bool VerifiedYouthSource(Academy club,Registration player,int previousHighest) =>
+        player.Attached && player.Parent==club.Parent &&
+        (player.Current==club.U18 || player.Current==club.U20 ||
+         (club.U23>0 && player.Current==club.U23 && player.Unique>previousHighest));
+}
+
 internal enum CheckMove { Ready, Arrived, Conflict }
 // A holiday must have started in the same single-player session. A normal
 // Continue or a renamed / reloaded career cannot inherit this permission.
@@ -114,7 +125,10 @@ internal static class Graduation {
     internal static DateTime PrimaveraFrom(int season)=>new DateTime(season+1,1,1).AddYears(-20);
 
     internal static Promotion[] Plan(DateTime day,IEnumerable<Registration> list) {
-        if (!Due(day)) return Array.Empty<Promotion>();
+        return Due(day) ? PlanSeasonRollover(day,list) : Array.Empty<Promotion>();
+    }
+
+    internal static Promotion[] PlanSeasonRollover(DateTime day,IEnumerable<Registration> list) {
         var candidates=list.ToArray();
         var index=candidates.CountByKey(r=>r.Person);
         var ids=candidates.CountByKey(r=>r.Unique);
@@ -124,7 +138,7 @@ internal static class Graduation {
             if (r.Person<0 || r.Unique<=0 || index[r.Person]!=1 || ids[r.Unique]!=1 || !r.Attached ||
                 !teams.TryGetValue(r.Parent,out var a) || r.Start==default || r.Start>day || r.End<day ||
                 r.Birth.Year<day.Year-50 || r.Birth.Year>day.Year-13) continue;
-            int dest=Target(a,day,r.Birth,r.Current);
+            int dest=SeasonRolloverTarget(a,day,r.Birth,r.Current);
             if (dest!=0) result.Add(new Promotion(r,dest));
         }
         // Snapshot both generations first. A newly promoted player never goes through a second pass.
@@ -134,7 +148,11 @@ internal static class Graduation {
         rows.GroupBy(key).ToDictionary(g=>g.Key,g=>g.Count());
 
     internal static int Target(Academy a,DateTime day,DateTime born,int current) {
-        if (!Due(day) || born.Year<1900 || born>=day) return 0;
+        return Due(day) ? SeasonRolloverTarget(a,day,born,current) : 0;
+    }
+
+    private static int SeasonRolloverTarget(Academy a,DateTime day,DateTime born,int current) {
+        if (born.Year<1900 || born>=day) return 0;
         if (current==a.U20 && born<PrimaveraFrom(day.Year))
             return a.U23>0 ? a.U23 : a.Parent;
         if (current!=a.U18 || born>=AllieviFrom(day.Year)) return 0;

@@ -49,7 +49,7 @@ def calendar(game, season, divisions=DIVISIONS):
     members = {}
     observed = []
     for cid, (division, size) in divisions.items():
-        allowed = (12,13,14) if cid in ab else [size]
+        allowed = (12,13,14) if cid in ab else (size if isinstance(size,tuple) else [size])
         pools=[pairs for (comp,_),pairs in stages.items()
                if comp==cid and any(len(pairs)==n*(n-1) for n in allowed)]
         if len(pools)!=1:

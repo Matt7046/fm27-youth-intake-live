@@ -39,21 +39,32 @@ internal static class ManagerCheck
         return job==Job.Unemployed || (job==Job.Unknown && manual);
     }
 }
-internal sealed record Ticket(string Save,int Year,int Excluded,int[] Present)
+internal sealed record Ticket(string Save,int Year,int Excluded,int[] Present,int Seen=0)
 {
-    internal string Encode()=>string.Join("\n",Save,Year.ToString(),Excluded.ToString(),string.Join(",",Present));
+    internal string Encode()=>string.Join("\n",Save,Year.ToString(),Excluded.ToString(),string.Join(",",Present))+
+        (Seen==0?"":"\norders="+Seen);
     internal static Ticket? Decode(string text,string name,int currentYear,bool[] temporary) {
         var s=text.Replace("\r","").Split('\n');
-        if (s.Length!=4 || !s[0].Equals(name,StringComparison.OrdinalIgnoreCase) ||
+        int allowed=Cycle.Mask(Family.All.Select(f=>f.Parent!=ExcludedId(s)));
+        static int ExcludedId(string[] parts)=>parts.Length>=3 && int.TryParse(parts[2],out int id)?id:-1;
+        int seen=0;
+        if(s.Length==5) {
+            if(!Cycle.Dynamic || !s[4].StartsWith("orders=",StringComparison.Ordinal) ||
+               !int.TryParse(s[4][7..],out seen) || seen<=0 || seen>65535 || (seen&1)!=0 ||
+               (seen & (1<<allowed))==0)return null;
+            for(int m=1;m<=15;m++) if((seen&(1<<m))!=0 && (m&~allowed)!=0)return null;
+        }
+        if ((s.Length!=4 && s.Length!=5) || !s[0].Equals(name,StringComparison.OrdinalIgnoreCase) ||
             !int.TryParse(s[1],out var year) || year<2027 || year>currentYear ||
             !int.TryParse(s[2],out var excluded) ||
             (excluded!=0 && !Family.All.Any(f=>f.Parent==excluded)) ||
-            !Family.All.Select(f=>f.Parent!=excluded).SequenceEqual(temporary)) return null;
+            temporary.Length!=4 || (seen==0 ? Cycle.Mask(temporary)!=allowed :
+                (seen & (1<<Cycle.Mask(temporary)))==0))return null;
         var ids=new HashSet<int>();
         if (s[3]!="") foreach(var part in s[3].Split(',')) {
             if (!int.TryParse(part,out var id) || id<=0 || !ids.Add(id) || ids.Count>4096) return null;
         }
-        return new Ticket(name,year,excluded,ids.ToArray());
+        return new Ticket(name,year,excluded,ids.ToArray(),seen);
     }
 }
 
@@ -67,21 +78,20 @@ internal sealed class Season
     internal int Excluded { get; private set; }
     internal bool Active=>ActiveYear!=0;
 
-    internal bool Window(DateTime day)=>day.Year>=2027 && day.Year>CompletedYear &&
-        day.Month==3 && day.Day<=15;
+    internal bool Window(DateTime day)=>day.Year>CompletedYear && Cycle.CanPrepare(day);
 
     internal bool Due(DateTime day)=>Active
-        ? day.Year!=ActiveYear || day.Month>3 || (day.Month==3 && day.Day>=26)
+        ? day.Year!=ActiveYear || day>=Cycle.Review(day.Year)
         : Mode==Mode.Annual && Window(day);
 
 
-    internal Plan PlanFor(DateTime day,bool idle,bool stop,int managers,bool known,int? team,IReadOnlyList<Counts> stats)
+    internal Plan PlanFor(DateTime day,bool idle,bool stop,int managers,bool known,int? team,IReadOnlyList<Counts> stats,int pending=0)
     {
         int protect=Protection(team);
         bool valid=managers==1 && known;
         bool cancel=stop || !valid || (Active && protect!=Excluded);
         bool arm=Mode!=Mode.Monitor && Window(day) && valid;
-        return Cycle.Decide(day,idle,arm,Active,cancel,stats,Active?Excluded:protect,ActiveYear);
+        return Cycle.Decide(day,idle,arm,Active,cancel,stats,Active?Excluded:protect,ActiveYear,pending);
     }
 
     // Called only after an exchange and its readback have both succeeded.
@@ -95,6 +105,68 @@ internal sealed class Season
 
 internal static class Cycle
 {
+    // Same calendar in manual play and on holiday. One spare day if FM is
+    // busy on the 15th. This gate must never prevent an outstanding restore.
+    // Only the explicitly named local experiment uses the Italian July rule.
+    // The engine has one active career. Clear this flag on every change of save.
+    internal static bool JulyTrial {get;set;}
+    internal static bool Dynamic {get;set;}
+    internal const string ProcessingTrialSave = "YIL - Prova Elaborazione.fm";
+    internal const string ProcessingComparisonSave = "YIL - Confronto Elaborazione.fm";
+    internal const string ProcessingReviewSave = "YIL - Lettura Elaborazione.fm";
+    internal const string ProcessingRestoreSave = "YIL - Ripristino Elaborazione.fm";
+    internal const string ManualProcessingSave = "YIL - Continua Elaborazione.fm";
+    internal const string HolidayBoundarySave = "YIL - Sonda Vacanza Unica.fm";
+    internal const string HolidayMoveSave = "YIL - Prova Passaggio Vacanza.fm";
+    internal static bool ProcessingTrialName(string name) =>
+        string.Equals(name,ProcessingTrialSave,StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name,ProcessingComparisonSave,StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name,ProcessingReviewSave,StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name,ProcessingRestoreSave,StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name,ManualProcessingSave,StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name,HolidayBoundarySave,StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name,HolidayMoveSave,StringComparison.OrdinalIgnoreCase);
+    internal static bool DynamicName(string name) =>
+        string.Equals(name,"YIL - Leva 096 Luglio E.fm",StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name,"YIL - Leva 096 Luglio F.fm",StringComparison.OrdinalIgnoreCase) ||
+        ProcessingTrialName(name);
+    internal static bool TrialName(string name) => DynamicName(name) ||
+        string.Equals(name,"YIL - Leva 096 Luglio.fm",StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name,"YIL - Leva 096 Luglio B.fm",StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name,"YIL - Leva 096 Luglio C.fm",StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name,"YIL - Leva 096 Luglio D.fm",StringComparison.OrdinalIgnoreCase);
+    internal static int IntakeMonth=>JulyTrial?7:3;
+    internal static int FirstPreparationDay=>Dynamic?16:JulyTrial?13:15;
+    internal static int LastPreparationDay=>FirstPreparationDay+1;
+    internal static DateTime Review(int year)=>Dynamic?new(year,7,17):JulyTrial?new(year,7,21):new(year,3,26);
+    internal static DateTime RestoreBy(int year)=>Dynamic?new(year,9,6):JulyTrial?new(year,8,2):new(year,4,1);
+    // A bit represents a club in the validated Family.All order. Never store addresses.
+    internal static int Mask(IEnumerable<bool> order) {
+        int bits=0,i=0;
+        foreach(bool value in order) { if(value)bits|=1<<i; i++; }
+        if(i!=Family.All.Length)throw new InvalidDataException("Expected four clubs.");
+        return bits;
+    }
+    internal static int ReadyMask(IReadOnlyList<Counts> stats,int pending) {
+        if(stats.Count!=4 || pending<=0 || pending>15)return 0;
+        return pending & Mask(stats.Select(x=>x.U18>=5 && x.U20==0));
+    }
+    // Stop scheduling reviews as soon as the last CPU club has restored.
+    internal static IEnumerable<DateTime> Reviews(int year) {
+        var first=Review(year);
+        yield return first;
+        if(JulyTrial)
+            for(var next=first.AddDays(Dynamic?1:3);next<RestoreBy(year);next=next.AddDays(Dynamic?1:3))
+                yield return next;
+    }
+    internal static bool NewContract(int date,int year) {
+        if(!JulyTrial)return IsMarchContract(date,year);
+        int delta=(date & 511)-new DateTime(year,7,15).DayOfYear;
+        return (date>>16)==year && delta is >=0 and <=9;
+    }
+    internal static bool CanPrepare(DateTime day)=>day.Year>=2027 && day.Month==IntakeMonth &&
+        day.Day>=FirstPreparationDay && day.Day<=LastPreparationDay;
+
     internal static bool IsMarchContract(int date,int year) {
         int day=date & 511;
         return (date>>16)==year && day>=new DateTime(year,3,1).DayOfYear &&
@@ -117,7 +189,7 @@ internal static class Cycle
     }
 
     internal static Plan Decide(DateTime day, bool idle, bool armed, bool active, bool cancel,
-                                IReadOnlyList<Counts> stats, int exclude=0, int startYear=0)
+                                IReadOnlyList<Counts> stats, int exclude=0, int startYear=0,int pending=0)
     {
         if (!idle || stats.Count != Family.All.Length) return Plan.Observe;
         if (active && cancel) return Plan.Cancel;
@@ -125,13 +197,19 @@ internal static class Cycle
         if (day.Year<2027) return Plan.Observe;
         var cpu=stats.Where((_,i)=>Family.All[i].Parent!=exclude).ToArray();
         if (!active)
-            return armed && !cancel && day.Month==3 && day.Day<=15 &&
+            return armed && !cancel && CanPrepare(day) &&
                    cpu.All(x=>x.U18+x.U20<5) ? Plan.Prepare : Plan.Observe;
         // The first observed intake reached the Inter squad two days after signing.
-        if (day.Date < new DateTime(day.Year,3,26)) return Plan.Observe;
+        if (day.Date < Review(day.Year)) return Plan.Observe;
+        if (Dynamic) {
+            int ready=ReadyMask(stats,pending);
+            if(ready!=0 && ready==pending)return Plan.Restore;
+            if(day>=RestoreBy(day.Year))return Plan.RestoreLate;
+            return ready!=0?Plan.Restore:Plan.Observe;
+        }
         if (cpu.All(x => x.U18>=5 && x.U20==0)) return Plan.Restore;
         // Preserve the long-term hierarchy even if this intake differed from the controls.
-        return day.Month>=4 ? Plan.RestoreLate : Plan.Observe;
+        return day>=RestoreBy(day.Year) ? Plan.RestoreLate : Plan.Observe;
     }
 
     // The exact four lists are rechecked on the game thread before making a change.

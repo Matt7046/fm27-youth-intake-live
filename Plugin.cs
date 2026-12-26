@@ -9,7 +9,7 @@ using Flags=FM.UI.ContinueManagerModule.ContinueFlowFlags;
 
 namespace ColorsDev.FM27.YouthIntakeLive;
 
-[BepInPlugin(Id,"Youth Intake Live","0.16.1")]
+[BepInPlugin(Id,"Youth Intake Live","0.17.0")]
 public sealed partial class Plugin : BasePlugin
 {
     const string Id="tech.colorsdev.fm27.youth-intake-live";
@@ -24,10 +24,40 @@ public sealed partial class Plugin : BasePlugin
     ClubLists.Entry[]? active;
     Season season=new();
     HashSet<int> baseline=new();
+    int seenOrders;
+    HashSet<int>? earlyIds;
+    int earlyYear;
+    // Include the day before the configured date when the game exposes it.
+    // These are IDs only, and the snapshot never changes team order.
+    void CaptureBeforeIntake() {
+        if(!Cycle.Dynamic || day.Month!=7 || day.Day!=14 ||
+           !career || !CareerContext() || active!=null || checkRecovery ||
+           db==null || inter==0 || File.Exists(StopFile))return;
+        if(earlyYear==day.Year) {
+            if(CompareReference && Idle()) CompareIdleReference(db);
+            return;
+        }
+        if(!Idle()) {
+            if(ProcessingTrial) CaptureProcessingReference(db);
+            return;
+        }
+        var rows=db.Snapshot(inter);
+        if(rows.Any(r=>r.Temporary))return;
+        var ids=db.RosterIds(rows);
+        if(!Idle() || ids.Count==0 || !rows.SequenceEqual(db.Snapshot(inter)))return;
+        SetIntakeReference(ids, "idle");
+    }
+    void SetIntakeReference(HashSet<int> ids, string source) {
+        earlyIds=ids;earlyYear=day.Year;
+        referenceWasProcessing=source=="processing";
+        ClearProcessingReference();
+        Log.LogInfo($"Intake reference {day:yyyy-MM-dd} identities={ids.Count} source={source}.");
+    }
     bool blocked, managerKnown, checkRecovery, confirmedUnemployed;
     Job job;
     bool trial,pendingTrial,inTick;
-    bool career,pendingCareer;
+    bool career;
+    SaveRotation? pendingRotation;
     int? careerHuman,careerSession;
     long nextBind;
     SaveSummary? initial;
@@ -70,12 +100,16 @@ public sealed partial class Plugin : BasePlugin
                 hooks.Patch(AccessTools.Method(typeof(LoadGameHandlerModule),"StartLoadingSave",new[]{typeof(SI.Core.Record)})
                     ??throw new MissingMethodException("StartLoadingSave"),prefix:new HarmonyMethod(typeof(Plugin),nameof(Loading)));
             } catch(Exception e) { Log.LogWarning("Named start unavailable. Session mode only. "+e.Message); }
+            WatchFirstSave(hooks);
             WatchMovements(hooks);
             try {
                 After(typeof(SaveGameHandlerModule),"SaveGameCallback",nameof(JuneSaveAs));
                 juneHooks=true;
             } catch(Exception e) { Log.LogWarning("June save events unavailable. "+e.Message); }
             WatchHolidayOptions(hooks);
+            WatchContinue(hooks);
+            WatchProcessingProbe(hooks);
+            WatchRestorationCard(hooks);
             WatchProfileTabs(hooks);
             try { After(typeof(ContinueManagerModule),"GoingOrReturningFromHolidayEvent",nameof(HolidayChange)); }
             catch(Exception e) { Log.LogWarning("Holiday events not available. "+e.Message); }
@@ -110,6 +144,22 @@ public sealed partial class Plugin : BasePlugin
                         matches.Add((name,config==TrialFile));
                 }
             }
+            if (names.Any(candidate=>Cycle.MatchesFile(IntakeLabSave,candidate))) {
+                string path=Path.Combine(Games,IntakeLabSave);
+                if (matches.Count!=0 || ReviewRun.Digest(path)!=IntakeLabDigest) {
+                    p.Warn("INTAKE LAB: diagnostic copy did not match.");
+                    return;
+                }
+                matches.Add((IntakeLabSave,true));
+            }
+            if (names.Any(candidate=>Cycle.MatchesFile(EarlyOrderSave,candidate))) {
+                string path=Path.Combine(Games,EarlyOrderSave);
+                if (matches.Count!=0 || ReviewRun.Digest(path)!=EarlyOrderDigest) {
+                    p.Warn("EARLY ORDER: diagnostic copy did not match.");
+                    return;
+                }
+                matches.Add((EarlyOrderSave,true));
+            }
             SaveRotation? rotation=File.Exists(CareersFile)
                 ? SaveRotation.Resolve(File.ReadLines(CareersFile).Take(128),names,Games) : null;
             if (matches.Count+(rotation.HasValue?1:0)!=1) {
@@ -121,8 +171,7 @@ public sealed partial class Plugin : BasePlugin
             p.initial=info;
             p.pending=file;
             p.pendingTrial=pilot;
-            p.pendingCareer=rotation.HasValue;
-            p.ArmJune(rotation);
+            p.pendingRotation=rotation;
             p.Log.LogInfo($"Local summary {info.Date:yyyy-MM-dd} club={info.Club} trial={pilot}. Waiting for live manager.");
         } catch(Exception e) { p.Warn("Cannot verify local save. Monitor only. "+e.Message); }
     }
@@ -144,21 +193,25 @@ public sealed partial class Plugin : BasePlugin
                 return;
             }
             p.approved=p.pending; p.pending="";
-            p.career=p.pendingCareer; p.pendingCareer=false;
+            p.career=p.pendingRotation.HasValue;
+            p.reload=ReloadCheck.ForLoad(p.career,File.Exists(StopFile));
+            if (!p.ProcessingProbe) p.ArmJune(p.pendingRotation);
+            p.pendingRotation=null;
             p.julyTest=File.Exists(JulyFile) && File.ReadLines(JulyFile).Any(line=>Cycle.MatchesFile(line.Trim(),p.approved));
             p.holidayEnabled=p.pendingTrial && File.Exists(HolidayFile) &&
                 File.ReadLines(HolidayFile).Take(16).Any(line=>Cycle.MatchesFile(line.Trim(),p.approved));
-            if (p.holidayEnabled) p.Log.LogInfo($"Holiday stops enabled for this test. March=true July={p.julyTest}.");
+            if (p.holidayEnabled) p.Log.LogInfo($"Holiday stops enabled for this test. IntakeMonth={Cycle.IntakeMonth} July={p.julyTest}.");
             if (p.julyTest) p.Log.LogInfo("July promotions enabled.");
             p.trial=p.pendingTrial; p.pendingTrial=false;
             p.season.Mode=p.career?Mode.Monitor:Mode.Annual;
             p.checkRecovery=File.Exists(p.RecoveryFile);
             p.Log.LogInfo(p.career?"CAREER verifying roster identities before activation.":"Annual mode for approved save.");
         }
-        if (p.day!=default && p.day.Year==d.Year && p.day.Month==3 && p.day.Day<=15 &&
-            (d.Month>3 || d.Day>15) && p.season.Mode==Mode.Annual && !p.season.Active && p.season.CompletedYear<d.Year)
-            p.Log.LogWarning("No verified idle window for the March intake. No order changes made.");
-        if (p.julyTest && Graduation.Due(p.day) && !p.julyChecked)
+        if (!p.SingleIntakeTrial && d.Year>=2027 && p.day.Year==d.Year && p.day<=new DateTime(d.Year,Cycle.IntakeMonth,Cycle.LastPreparationDay) &&
+            d>new DateTime(d.Year,Cycle.IntakeMonth,Cycle.LastPreparationDay) && p.season.Mode==Mode.Annual &&
+            !p.season.Active && p.season.CompletedYear<d.Year)
+            p.Log.LogWarning("Intake preparation window passed without a change of order.");
+        if (!p.SingleIntakeTrial && p.julyTest && Graduation.Due(p.day) && !p.julyChecked)
             p.Log.LogWarning("July 2 passed without a verified idle window. No late changes.");
         if (p.day.Year!=d.Year && !p.season.Active) {
             p.ResetJuly();
@@ -167,13 +220,18 @@ public sealed partial class Plugin : BasePlugin
             p.session="";
         }
         p.day=d;
+        p.ClearProcessingReference();
+        p.ClearProcessingReview();
+        p.dateChangeReference=null;
         p.intakeVerified=default;
         p.nextCheck=p.idleSince=0;
         if (p.holidayEnabled && d.Month==7 && d.Day<=4)
             p.Log.LogInfo($"HOLIDAY date={d:yyyy-MM-dd} trip={p.trip!=null} flags={p.control?.m_gameStateFlags}");
-        if (d.Month is 3 or 4 || p.active!=null || (p.julyTest && d.Month==7 && d.Day<=3))
+        if ((Cycle.JulyTrial?d.Month==7:d.Month is 3 or 4) || p.active!=null || (p.julyTest && d.Month==7 && d.Day<=3))
             p.Log.LogInfo($"Calendar {d:yyyy-MM-dd}");
         p.Boundary("date");
+        p.TraceProcessing("data", p.control);
+        p.SampleComparisonOnDateChange();
     }
 
     static void Flow(ContinueManagerModule __instance) {
@@ -187,6 +245,8 @@ public sealed partial class Plugin : BasePlugin
     }
     static void Leave(ContinueManagerModule __instance) {
         if (plugin is {} p && p.control?.Pointer==__instance.Pointer) {
+            p.ReleaseRestorationCard("continue screen deactivated");
+            p.processingCardPanel=null;
             p.control=null;
             p.idleSince=0;
         }
@@ -198,22 +258,34 @@ public sealed partial class Plugin : BasePlugin
             if (id.StartsWith("LoadGameLoadingScreen")) {
                 string requested=p.pending;
                 bool pilot=p.pendingTrial;
-                bool explicitCareer=p.pendingCareer;
+                var rotation=p.pendingRotation;
                 var start=p.initial;
                 p.Forget(id);
                 p.pending=requested;
                 p.pendingTrial=pilot;
-                p.pendingCareer=explicitCareer;
+                p.pendingRotation=rotation;
                 p.initial=start;
             } else if (id.StartsWith("MainMenuScreen")) p.Forget(id);
         } catch(Exception e) { p.Warn(e.Message); }
     }
     void Forget(string why) {
+        ClearEarlyOrderLab();
+        ClearSingleIntake();
+        ReleaseRestorationCard("career changed");
+        processingCardPanel=null;
+        ResetOffer(why);
+        ClearReload();
+        ResetIntake();ClearSpring();ClearKeeper();keeperSeen=default;keeperPoll=0;
+        holidayBoundary=null;
+        holidayMoveSample=null;
+        ClearProcessingReference();
+        ClearProcessingReview();
+        comparedReferenceDate=default;referenceWasProcessing=false;dateChangeReference=null;
         ClearJune();
         profileIndex=null;
         if (active!=null) Log.LogWarning("Previous test session ended while order was temporary. No further writes to old data.");
         inter=0; control=null; day=default; nextCheck=idleSince=0; attempts=0; active=null;
-        db=null; career=pendingCareer=false; careerHuman=careerSession=null; nextBind=0;
+        db=null; career=false; pendingRotation=null; careerHuman=careerSession=null; nextBind=0;
         blocked=checkRecovery=managerKnown=confirmedUnemployed=false;
         trial=pendingTrial=false; lastFlow=""; job=Job.Unknown;
         initial=null; tabs=null; matchedManager=managerChanged=false;
@@ -222,7 +294,7 @@ public sealed partial class Plugin : BasePlugin
         measured=intakeVerified=default;
         ClearTripBindings();
         channel=null; liveHuman=null; sessionId=null;
-        approved=pending=session=last=""; selected=null; season=new(); baseline.Clear();
+        approved=pending=session=last=""; selected=null; season=new(); baseline.Clear(); seenOrders=earlyYear=0; earlyIds=null;
         Log.LogInfo("Session cleared "+why);
     }
     static void JobChanged(GameWorldTabsAndBookmarksModule __instance,TypedValue __1) {
@@ -284,7 +356,19 @@ public sealed partial class Plugin : BasePlugin
         } catch(Exception e) { Warn("Job on load "+e.Message); }
     }
     static void Frame() {
-        if (plugin is not {} p || p.blocked || p.inTick) return;
+        if (plugin is not {} p || p.inTick) return;
+        p.ExpireRestorationCard();
+        if(p.offer!=null) {
+            bool accepted=p.offer.Accepted;
+            try { p.inTick=true; p.InitialSaveFrame(); }
+            catch(Exception e) {
+                p.offer=null; p.Log.LogWarning("SETUP stopped "+e);
+                if(accepted)try{p.SetupMessage("Attivazione non confermata. Controlla la copia YIL in Carica partita prima di proseguire.");}catch{}
+            }
+            finally {p.inTick=false;}
+        }
+        if(p.reload!=null && (p.blocked || p.season.Career!=null))p.UpdateReload();
+        if(p.blocked){p.CloseIntake();return;}
         if (p.day==default) {
             if (p.pending.Length==0 || !p.managerKnown) return;
             try { p.inTick=true; p.ReadInitialState(); }
@@ -292,15 +376,56 @@ public sealed partial class Plugin : BasePlugin
             finally { p.inTick=false; }
             if (p.day==default || p.blocked) return;
         }
+        if (p.approved==EarlyOrderSave) {
+            try { p.inTick=true; p.RunEarlyOrderLab(); }
+            finally { p.inTick=false; }
+            return;
+        }
+        if (p.approved==IntakeLabSave) {
+            try { p.inTick=true; p.RunIntakeLab(); }
+            finally { p.inTick=false; }
+            return;
+        }
         if (p.career && p.season.Career==null) {
             try { p.inTick=true; p.BindCareerWhenIdle(); }
             catch(Exception e) { p.blocked=true; p.Warn("CAREER inactive. "+e.Message); }
-            finally { p.inTick=false; }
+            finally { p.UpdateReload(); p.inTick=false; }
             if(p.season.Career==null || p.blocked) return;
+        }
+        if (p.ProcessingProbe) {
+            p.TraceProcessing("frame", p.control);
+            return;
+        }
+        if (p.HolidayBoundaryTrial || p.HolidayMoveTrial) {
+            try {
+                if (p.HolidayMoveTrial) p.ProbeHolidayMove();
+                else p.ObserveHolidayBoundary();
+                p.HolidayFrame();
+            } catch (Exception e) {
+                p.holidayBoundary=null;
+                p.Warn("HOLIDAY BOUNDARY " + e.Message);
+            }
+            return;
         }
         if (p.holidayEnabled) {
             try { p.inTick=true; p.HolidayFrame(); p.ContinueBreak(); }
             catch(Exception e) { p.CancelBreak("holiday check failed"); p.Warn("Holiday check "+e.Message); }
+            finally { p.inTick=false; }
+        }
+        if(Cycle.Dynamic && p.day.Month==7 && p.day.Day==14) {
+            try {p.inTick=true; p.CaptureBeforeIntake();}
+            catch(Exception e) {p.Warn("Intake reference unavailable "+e.Message);}
+            finally {p.inTick=false;}
+        }
+        if (p.ProcessingReviewTrial && p.season.Active && !p.Idle()) {
+            try { p.inTick=true; p.ReviewIntakeDuringProcessing(); }
+            catch(Exception e) { p.Warn("Intake processing review unavailable. "+e.Message); }
+            finally { p.inTick=false; }
+        }
+        if(p.pause.Open && (!p.juneSession || !Cycle.JulyTrial))p.CloseIntake();
+        if(!p.SingleIntakeTrial && (p.juneSession || p.keeperPrevious!=null)) {
+            try { p.inTick=true; p.KeeperTick(); p.ObserveOrdinarySpring(Environment.TickCount64); }
+            catch(Exception e) { p.ClearKeeper(); p.keeperSeen=DateTime.MaxValue; p.Warn("KEEPER held. "+e.Message); }
             finally { p.inTick=false; }
         }
         if (p.juneSession && JuneReview.Due(p.day)) {
@@ -308,9 +433,24 @@ public sealed partial class Plugin : BasePlugin
             catch(Exception e) {p.juneFinished=p.day; p.Warn("JUNE stopped. "+e.Message);}
             finally {p.inTick=false;}
         }
-        bool july=p.julyTest && Graduation.Due(p.day) && p.active==null && !p.checkRecovery;
+        if(p.returnWatch!=null) {
+            try {p.inTick=true; p.ObserveReturns();}
+            catch(Exception e) {p.returnWatch=null; p.Warn("U18 follow suspended. "+e.Message);}
+            finally {p.inTick=false;}
+        }
+        bool july=!p.SingleIntakeTrial && p.julyTest && Graduation.Due(p.day) && p.active==null && !p.checkRecovery;
         if (!july && p.commands.Count>0 && p.day>new DateTime(p.day.Year,7,2)) {
             try { p.VerifyCommands(); } catch(Exception e) { p.Warn(e.Message);p.commands.Clear(); }
+        }
+        if (!july && p.SingleIntakeTrial && !p.checkRecovery) {
+            try {
+                p.inTick=true;
+                p.ObserveSingleKeeperReference();
+                p.SingleIntakeTick();
+            }
+            catch(Exception e) { p.Warn("INTAKE combined could not verify the live roster. "+e.Message); }
+            finally { p.inTick=false; }
+            return;
         }
         if (!july && !p.season.Active && !p.checkRecovery && !p.season.Window(p.day)) return;
         var now=Environment.TickCount64;
@@ -341,7 +481,7 @@ public sealed partial class Plugin : BasePlugin
     // Store only IDs. No address is reused after a save is loaded.
     void WriteTicket(int protect) {
         if (approved.Length==0) return;
-        var ticket=new Ticket(approved,day.Year,protect,baseline.ToArray());
+        var ticket=new Ticket(approved,day.Year,protect,baseline.ToArray(),seenOrders);
         var temp=RecoveryFile+"."+Guid.NewGuid().ToString("N")+".tmp";
         File.WriteAllText(temp,ticket.Encode());
         File.Move(temp,RecoveryFile,true);
@@ -352,14 +492,16 @@ public sealed partial class Plugin : BasePlugin
             rows.Select(r=>r.Temporary).ToArray());
         if (ticket==null) return false;
         active=rows;
-        baseline=new(ticket.Present);
+        baseline=new(ticket.Present);seenOrders=ticket.Seen;
         season.Started(ticket.Year,ticket.Excluded);
         Log.LogInfo($"Resumed verified temporary order from {ticket.Year} excluded={ticket.Excluded}");
         return true;
     }
     void Tick(long now) {
         if (control==null) { Warn("Waiting for ContinueManager"); return; }
-        if (!Idle()) { idleSince=0; Warn("Waiting for idle state "+control.m_gameStateFlags); return; }
+        bool cardStop=CanRestoreBehindProcessingCard();
+        bool CanRestoreNow()=>Idle() || cardStop && CanRestoreBehindProcessingCard();
+        if (!CanRestoreNow()) { idleSince=0; Warn("Waiting for idle state "+control.m_gameStateFlags); return; }
         if (idleSince==0) { idleSince=now; return; }
         if (now-idleSince<1400) return;
         if (inter==0) {
@@ -394,6 +536,7 @@ public sealed partial class Plugin : BasePlugin
             cancel=true;
             counts=new Counts[rows.Length];
         }
+        if (!cancel) CompareProcessingReviewAtIdle(counts);
         string report=string.Join(" ",rows.Select((r,i)=>$"{r.F.Name}={counts[i].U18}/{counts[i].U20}"));
         string context=control.m_currentHumanTeamContextType.ToString();
         string status=$"{day:yyyy-MM-dd} context={context} managers={managers} team={selected} protect={protect} known={managerKnown} mode={season.Mode} idle U18/U20 {report} temporary={active!=null}";
@@ -428,35 +571,61 @@ public sealed partial class Plugin : BasePlugin
         }
         bool known=ManagerCheck.Ready(effectiveJob,managerPresent,selected,confirmedUnemployed);
         if (active==null && !known) return;
-        var action=season.PlanFor(day,Idle(),cancel,managers,known,selected,counts);
-        if (!Idle()) return;
+        int pendingMask=Cycle.Dynamic && active!=null?Cycle.Mask(rows.Select(r=>r.Temporary)):0;
+        var action=season.PlanFor(day,CanRestoreNow(),cancel,managers,known,selected,counts,pendingMask);
+        if (cardStop && !Idle() && action!=Plan.Restore) {
+            ReleaseRestorationCard("no verified restoration at boundary");
+            return;
+        }
+        if (!CanRestoreNow()) return;
         if (action==Plan.Observe) {
             // The four lists and the current intake have been checked. If not
-            // enough contracts have arrived on 26 March, recheck on 1 April.
+            // enough contracts have arrived, recheck at the hard restore deadline.
             if (active!=null && season.Active && !cancel && known && managers==1 &&
-                season.Excluded==protect && day.Month==3 && day.Day==26) intakeVerified=day;
+                season.Excluded==protect && Cycle.Reviews(day.Year).Contains(day)) intakeVerified=day;
+            if (restorationCard?.Manual==true) ReleaseRestorationCard("no verified restoration due after manual Continue");
             return;
         }
         int exclude=season.Active?season.Excluded:protect;
         if (action==Plan.Prepare) {
-            baseline=db.RosterIds(rows);
+            baseline=Cycle.Dynamic && earlyYear==day.Year && earlyIds!=null ? new(earlyIds):db.RosterIds(rows);
+            seenOrders=Cycle.Dynamic?1<<Cycle.Mask(rows.Select(r=>r.F.Parent!=exclude)):0;
             Log.LogInfo($"Baseline for {day.Year} recorded {baseline.Count} distinct player IDs.");
             WriteTicket(exclude);
             if (!Idle()) return;
         }
         try {
-            var swapped=db.Exchange(rows,exclude);
+            int restoreMask=action==Plan.Restore && Cycle.Dynamic?Cycle.ReadyMask(counts,pendingMask):pendingMask;
+            if(Cycle.Dynamic && action!=Plan.Prepare && restoreMask==0)
+                throw new InvalidDataException("No matching temporary club to restore.");
+            int remaining=pendingMask & ~restoreMask;
+            if(remaining!=0) {
+                // Older rotating saves can contain any previously verified subset.
+                // Persist the permitted order before the synchronous exchange.
+                seenOrders|=1<<remaining;
+                WriteTicket(exclude);
+                if(!CanRestoreNow())return;
+            }
+            var swapped=db.Exchange(rows,exclude,restoreMask);
             if (action==Plan.Prepare) {
                 active=swapped;
                 season.Started(day.Year,exclude);
+            } else if(remaining!=0) {
+                active=swapped;
             } else {
                 active=null;
                 season.Restored();
                 baseline.Clear();
             }
+            if(Cycle.Dynamic && action!=Plan.Prepare) {
+                string Names(int mask)=>string.Join(",",rows.Where((r,i)=>(mask&(1<<i))!=0).Select(r=>r.F.Name));
+                Log.LogInfo($"ORDER {day:yyyy-MM-dd} restored=[{Names(restoreMask)}] pending=[{Names(remaining)}] reason={action}.");
+            }
             string orders=string.Join(" ",swapped.Select(r=>r.F.Name+"="+(r.Temporary?"B/18/20":"B/20/18")));
             intakeVerified=action==Plan.Cancel?default:day;
             Log.LogInfo($"VERIFIED {action} {day:yyyy-MM-dd} {orders} U18/U20 {report} excluded={exclude} mode={season.Mode} job={effectiveJob}");
+            if ((action==Plan.Restore || action==Plan.RestoreLate && restorationCard?.Manual==true) && restorationCard!=null)
+                RecordRestorationUnderCard(cardStop);
         } catch(Exception e) {
             blocked=true;
             Log.LogError("Stopped. Reload the clean test copy if necessary. "+e);
@@ -464,6 +633,8 @@ public sealed partial class Plugin : BasePlugin
     }
     public override bool Unload() {
         if (active!=null) { Log.LogWarning("Temporary order active. Use the stop flag at idle before unloading."); return false; }
+        ReleaseRestorationCard("plugin unloaded");
+        ClearReload();
         hooks?.UnpatchSelf();
         plugin=null;
         return true;

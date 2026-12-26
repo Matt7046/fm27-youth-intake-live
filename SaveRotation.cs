@@ -6,7 +6,7 @@ internal readonly record struct SaveRotation(string Registered, string FileName,
 {
     static readonly StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
 
-    static IEnumerable<SaveRotation> Slots(string name) {
+    internal static IEnumerable<SaveRotation> Slots(string name) {
         if (!CareerMap.ValidName(name)) yield break;
         yield return new(name, name, 1);
         var stem = name[..^3];

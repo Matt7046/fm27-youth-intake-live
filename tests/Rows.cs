@@ -61,7 +61,7 @@ internal static class Rows
         var fresh=new ProfileIndex(schools);
         expect(!fresh.TryParent(young,out _) && fresh.TryParent(94002,out var found) && found.ParentUid==1140,"new session direct Lazio");
         var season=new Season{Career=map,Mode=Mode.Annual};
-        var day=new DateTime(2029,3,4);
+        var day=new DateTime(2029,3,15);
         foreach(var a in Academy.All) {
             foreach(var pair in schools[a.Parent].Sides) {
                 expect(map.Matches(new(day,pair.Key),pair.Value.Id) &&
@@ -144,7 +144,17 @@ internal static class Rows
                 var end=Get(team+64);Set(end,p);Set(team+64,end+8);
                 return p;
             }
-            Add(1,a.Parent,1998);
+            var seniorPlayer=Add(1,a.Parent,1998);
+            var firstMember=reader.Members(school).Single();
+            var existingNode=Get(seniorPlayer+824);
+            var existingLink=Get(existingNode+8);
+            expect(reader.MissingYouthAssignment(school,firstMember)=="","existing secondary registration");
+            Set(seniorPlayer+824,0);
+            expect(reader.MissingYouthAssignment(school,firstMember)=="no-assignment-row","defer missing secondary row");
+            Set(seniorPlayer+824,existingNode);
+            Set(existingNode+8,0);
+            expect(reader.MissingYouthAssignment(school,firstMember)=="no-assignment-link","defer missing secondary link");
+            Set(existingNode+8,existingLink);
             if(coldLoad) {
                 Add(2,a.U20,2007);
                 Add(3,a.U18,2010);
@@ -289,6 +299,27 @@ internal static class Rows
             var temp=reader.Snapshot(inter);
             expect(temp.All(r=>r.Temporary),"temporary order "+stride);
             reader.Exchange(temp);
+            Cycle.JulyTrial=Cycle.Dynamic=true;
+            try {
+                for(int protectedIndex=-1;protectedIndex<4;protectedIndex++) {
+                    int excluded=protectedIndex<0?0:Family.All[protectedIndex].Parent;
+                    int first=Cycle.Mask(rows.Select(r=>r.F.Parent!=excluded));
+                    for(int subset=1;subset<=15;subset++) {
+                        if((subset&~first)!=0)continue;
+                        var before=reader.Exchange(rows,excluded);
+                        var after=reader.Exchange(before,excluded,subset);
+                        int rest=first & ~subset;
+                        expect(Cycle.Mask(after.Select(r=>r.Temporary))==rest && reader.Snapshot(inter).SequenceEqual(after),"independent order "+stride+"/"+excluded+"/"+subset);
+                        if(rest!=0) {
+                            bool rejected=false;
+                            try{reader.Exchange(after,excluded,subset);}catch(InvalidOperationException){rejected=true;}
+                            expect(rejected && after.SequenceEqual(reader.Snapshot(inter)),"cannot re-invert restored families");
+                            reader.Exchange(after,excluded,rest);
+                        }
+                        expect(Bytes().SequenceEqual(original),"all restored byte for byte including protected club");
+                    }
+                }
+            } finally {Cycle.JulyTrial=Cycle.Dynamic=false;}
             expect(Bytes().SequenceEqual(original),"all bytes restored "+stride);
             foreach(var family in Family.All) {
                 var partial=reader.Exchange(rows,family.Parent);

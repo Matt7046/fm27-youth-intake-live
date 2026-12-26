@@ -74,6 +74,9 @@ public sealed partial class Plugin {
     static TypedValue MakeMove(int human,int person,int[] sides,int source,int target) {
         if (!JulyRun.ValidRoute(human,person,sides,source,target))
             throw new InvalidDataException("Invalid affiliate move");
+        return BuildAffiliateRequest(human,person,sides,source,target);
+    }
+    static TypedValue BuildAffiliateRequest(int human,int person,int[] sides,int source,int target) {
         var data=new DynamicReference {IsInteroperable=true};
         var choices=new Values();
         foreach(var side in sides) if (side!=source) choices.Add(Option(side));

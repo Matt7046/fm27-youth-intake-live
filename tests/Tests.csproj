@@ -11,12 +11,24 @@
   <ItemGroup>
     <Compile Include="../SaveSummary.cs" Link="SaveSummary.cs"/>
     <Compile Include="../Graduation.cs" Link="Graduation.cs"/>
+    <Compile Include="../YouthBalance.cs" Link="YouthBalance.cs"/>
+    <Compile Include="../YouthReturns.cs" Link="YouthReturns.cs"/>
+    <Compile Include="../IntakeKeeper.cs" Link="IntakeKeeper.cs"/>
+    <Compile Include="../IntakePause.cs" Link="IntakePause.cs"/>
+    <Compile Include="../SpringDay.cs" Link="SpringDay.cs"/>
+    <Compile Include="../IntakeDay.cs" Link="IntakeDay.cs"/>
+    <Compile Include="../IntakeRatings.cs" Link="IntakeRatings.cs"/>
+    <Compile Include="../KeeperProfile.cs" Link="KeeperProfile.cs"/>
+    <Compile Include="../KeeperRoster.cs" Link="KeeperRoster.cs"/>
+    <Compile Include="../IntakePreview.cs" Link="IntakePreview.cs"/>
     <Compile Include="../JuneReview.cs" Link="JuneReview.cs"/>
     <Compile Include="../ReviewRun.cs" Link="ReviewRun.cs"/>
     <Compile Include="../HolidayLeg.cs" Link="HolidayLeg.cs"/>
     <Compile Include="../AcademyLists.cs" Link="AcademyLists.cs"/>
     <Compile Include="../JulyRoster.cs" Link="JulyRoster.cs"/>
     <Compile Include="../Career.cs" Link="Career.cs"/>
+    <Compile Include="../FirstSave.cs" Link="FirstSave.cs"/>
+    <Compile Include="../ReloadCheck.cs" Link="ReloadCheck.cs"/>
     <Compile Include="../SaveRotation.cs" Link="SaveRotation.cs"/>
     <Compile Include="../ProfileIndex.cs" Link="ProfileIndex.cs"/>
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />

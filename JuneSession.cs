@@ -25,25 +25,37 @@ public sealed partial class Plugin {
             p.Warn("JUNE Save As. No more contract actions this session.");
         }
     }
-    bool juneSession;
+    bool juneSession,julyAcademyCalendar,calendarVerificationFailed;
     DateTime juneFinished;
     long junePoll;
     void ClearJune() {
+        Cycle.Dynamic=false; Cycle.JulyTrial=false;
+        julyAcademyCalendar=calendarVerificationFailed=false;
+        pendingYouth=default; pendingFollow=default;
+        returnWatch=null;
         juneSlot=null; juneSession=false; junePoll=0; juneFinished=default;
     }
     void ArmJune(SaveRotation? slot) {
+        Cycle.Dynamic=slot is {} test && Cycle.DynamicName(test.Registered);
+        Cycle.JulyTrial=slot is {} opt && Cycle.TrialName(opt.Registered);
         if (!juneHooks || slot is not {} loaded || initial==null || !File.Exists(ReaderPath))return;
         try {
             if (!ReviewRun.Trusted(ReaderPath,ReaderSHA))
                 throw new InvalidDataException("Mismatched reader. Check the installed version.");
             var file=Path.Combine(Games,loaded.FileName);
             if (SaveSummary.Load(file,out juneId)!=initial)throw new InvalidDataException("Changing save");
+            julyAcademyCalendar=DatabaseCalendar.UsesJulyIntake(ReaderPath,file);
+            if (SaveSummary.Load(file,out var id)!=initial || id!=juneId)
+                throw new InvalidDataException("Save changed during calendar verification");
+            Cycle.JulyTrial |= julyAcademyCalendar;
+            Log.LogInfo(julyAcademyCalendar ? "CAREER database=IYR-096 intake=July holidayCheck=30-July." :
+                "CAREER database uses the existing calendar.");
             juneFolder=Path.Combine(Paths.ConfigPath,"YouthIntakeLive.June",ReviewRun.Family(loaded.Registered,juneId));
             juneLoaded=DateTime.UtcNow;
             juneSlot=loaded;
             juneSession=true;
             Log.LogInfo("JUNE enabled for this registered career. First usable local save from 1 June.");
-        } catch(Exception e) {Warn("JUNE not armed: "+e.Message);}
+        } catch(Exception e) {calendarVerificationFailed=true; Warn("CAREER calendar not verified: "+e.Message);}
     }
     bool JuneContext()=>JuneContextForDispatch() && juneFinished!=day;
     bool JuneContextForDispatch()=>juneSession && approved==juneSlot?.Registered && career && !blocked && !managerChanged &&
@@ -64,7 +76,10 @@ public sealed partial class Plugin {
         var now=Environment.TickCount64;
         if (now<junePoll || juneSlot is not {} slot || juneFinished==day)return;
         junePoll=now+120;
-        if (JuneReview.Completed(juneFolder,day)) {juneFinished=day;return;}
+        bool contractsDone=JuneReview.Completed(juneFolder,day);
+        var youth=YouthMode();
+        if (contractsDone && youth==null) {juneFinished=day;return;}
+        if (contractsDone && youth=="follow" && (trip!=null || !Idle()))return;
         var file=Path.Combine(Games,slot.Registered);
         if (!ReviewRun.Regular(file))return;
         var written=File.GetLastWriteTimeUtc(file);
@@ -88,7 +103,7 @@ public sealed partial class Plugin {
         // while the read-only companion checks the snapshot for this date.
         juneLoaded=written;
         Log.LogInfo($"JUNE reviewing FM save {day:yyyy-MM-dd} holiday={trip!=null} flags={control?.m_gameStateFlags}.");
-        using var review=new ReviewRun(ReaderPath,ReaderSHA,juneFolder,file,day,juneId,initial.Club);
+        using var review=new ReviewRun(ReaderPath,ReaderSHA,juneFolder,file,day,juneId,initial.Club,youth!=null,transientInput:julyAcademyCalendar && youth==null);
         if (!review.WaitForResult(90000))throw new InvalidDataException("Reader timed out");
         var rows=review.Result();
         var digest=review.Hash;
@@ -96,8 +111,7 @@ public sealed partial class Plugin {
         if (id!=juneId || today!=saved || today.Date!=day || today.Club!=initial.Club ||
             File.GetLastWriteTimeUtc(file)!=written || !JuneContext())
             throw new InvalidDataException("Unverified current date or employer");
-        var scope=db!.Schools(calendar:review.Scope);
-        Log.LogInfo($"JUNE calendar parents={scope.Count}/{review.Scope.Count} after {Environment.TickCount64-now} ms.");
+
         if (season.Career==null || !season.Career.Matches(today,selected) ||
             !JuneReview.VerifiedJob(today,job,managerKnown,selected))
             throw new InvalidDataException("Missing human job confirmation");
@@ -108,14 +122,31 @@ public sealed partial class Plugin {
             if (parents.Length==1)protect=parents[0].Parent;
         }
         if (protect==null)throw new InvalidDataException("Missing human club confirmation");
-        var sent=JuneReview.AlreadySent(juneFolder,day);
+
         int actor=liveHuman!.Value;
         var session=sessionId;
         var employer=selected;
-        bool StillCurrent() => JuneContext() && sessionId==session && liveHuman==actor &&
+        bool SameSave() => JuneContextForDispatch() && sessionId==session && liveHuman==actor &&
             selected==employer && today.Date==day && season.Career!=null &&
             season.Career.Matches(today,selected) && JuneReview.VerifiedJob(today,job,managerKnown,selected) &&
             ReviewRun.Regular(file) && File.GetLastWriteTimeUtc(file)==written;
+        bool StillCurrent() => juneFinished!=day && SameSave();
+        void ReviewYouth() {
+            if(youth=="follow" && (trip!=null || !Idle()))return;
+            if (youth==null)return;
+            try {
+                ReviewYouthTeams(review,rows,protect.Value,actor,session!.Value,youth,SameSave);
+            } catch(Exception e) { Warn("U18 review stopped: "+e.Message); }
+        }
+        if (contractsDone) {
+            // A later youth checkpoint must never re-enter the termination loop.
+            juneFinished=day;
+            ReviewYouth();
+            return;
+        }
+        var scope=db!.Schools(calendar:review.Scope);
+        Log.LogInfo($"JUNE calendar parents={scope.Count}/{review.Scope.Count} after {Environment.TickCount64-now} ms.");
+        var sent=JuneReview.AlreadySent(juneFolder,day);
         var prepared=JuneReview.StablePlan(StillCurrent,
             ()=>scope.Values.SelectMany(db.Members).ToArray(),
             snapshot=>JuneReview.Prepare(day,rows,scope,protect,snapshot,actor)
@@ -141,6 +172,7 @@ public sealed partial class Plugin {
         ledger.WriteLine($"END\t{prepared.Length}");
         ledger.Flush();
         Log.LogInfo($"JUNE queued={prepared.Length} date={day:yyyy-MM-dd}. Verify each outcome in a later save.");
+        ReviewYouth();
     }
     static ActionReference TerminationReference(int session) {
         var pairs=new Pairs();

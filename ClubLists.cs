@@ -122,7 +122,7 @@ internal sealed partial class ClubLists
         return row;
     }
 
-    IEnumerable<byte[]> Players(long team) {
+    IEnumerable<byte[]> Players(long team,bool includeAssignment=false) {
         byte[] v=Read(team+56,16);
         long length=L(v,8)-L(v,0);
         Check(length>=0 && length<=2048 && length%8==0,"Roster size");
@@ -132,7 +132,7 @@ internal sealed partial class ClubLists
             long player=L(list,i);
             if (player==0) continue;
             var p=Read(player,0x338);
-            if (L(p,0)==squadTag) yield return p;
+            if (L(p,0)==squadTag) yield return includeAssignment ? Read(player,832) : p;
         }
     }
 
@@ -161,7 +161,7 @@ internal sealed partial class ClubLists
                 var c=Read(L(p,0x330),72);
                 if (L(c,0)!=contractTag || L(c,16)!=e.First) continue;
                 int date=I(c,68);
-                if (!Cycle.IsMarchContract(date,year)) continue;
+                if (!Cycle.NewContract(date,year)) continue;
                 int id=I(p,0x294);
                 if (id<=0 || before?.Contains(id)==true) continue;
                 fresh.Add(id);
@@ -173,19 +173,23 @@ internal sealed partial class ClubLists
 
     // Called synchronously only during idle UI, after a fresh four-family validation.
     // Swap the two entries of the existing list. Never change its allocation or size.
-    internal Entry[] Exchange(Entry[] rows,int exclude=0)
+    internal Entry[] Exchange(Entry[] rows,int exclude=0,int restoreMask=0)
     {
         bool Current(Entry r)=>Inspect(r.F,r.Club)==r;
-        Entry Next(Entry r)=>r.F.Parent==exclude?r:r.Inverse;
+        bool Skip(Entry r)=>r.F.Parent==exclude || (restoreMask!=0 &&
+            (restoreMask&(1<<Array.FindIndex(Family.All,f=>f.Parent==r.F.Parent)))==0);
+        Entry Next(Entry r)=>Skip(r)?r:r.Inverse;
         void Switch(Entry row) {
-            if (row.F.Parent==exclude) return;
+            if (Skip(row)) return;
             long[] reversed={row.Third,row.Second};
             Marshal.Copy(reversed,0,(IntPtr)(row.List+8),2);
         }
         Check(rows.Select(e=>e.F).SequenceEqual(map?.Families??Family.All) &&
               rows.Select(e=>e.List).Distinct().Count()==4 &&
               (exclude==0 || rows.Any(e=>e.F.Parent==exclude && !e.Temporary)) &&
-              rows.Where(e=>e.F.Parent!=exclude).Select(e=>e.Temporary).Distinct().Count()==1,"Inconsistent input");
+              (restoreMask==0 ? rows.Where(e=>e.F.Parent!=exclude).Select(e=>e.Temporary).Distinct().Count()==1 :
+                Cycle.Dynamic && restoreMask is >=1 and <=15 &&
+                (restoreMask & ~Cycle.Mask(rows.Select(e=>e.Temporary)))==0),"Inconsistent input");
         Cycle.Apply(rows,Current,Switch,r=>Current(Next(r)));
         return rows.Select(Next).ToArray();
     }

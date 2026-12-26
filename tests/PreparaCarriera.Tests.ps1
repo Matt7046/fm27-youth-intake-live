@@ -17,6 +17,18 @@ function Assert-YilRefusal($file,$copy,$reason) {
 $dll=Join-Path $dllDir 'ColorsDev.FM27.YouthIntakeLive.dll'
 foreach($dir in @($cfg,$saves,$dllDir)){[void][IO.Directory]::CreateDirectory($dir)}
 $backup=$null
+$auto=Join-Path $saves 'YIL - Test locale.fm'
+$third=$auto.Replace('.fm',' (v03).fm')
+$ticket="$reg.YIL - Test locale (v02).fm.season"
+function Assert-NewOnlyRefused($message) {
+    $oldHash=(Get-FileHash -LiteralPath $reg).Hash
+    try { & $prepare -Partita $source -CartellaPartite $saves -BepInEx $folder -SoloNuova }
+    catch {
+        if ($_.Exception.Message -like "$message*" -and (Get-FileHash -LiteralPath $reg).Hash -eq $oldHash) {return}
+        throw
+    }
+    throw "Doveva rifiutare $message"
+}
 try {
     [IO.File]::WriteAllBytes($dll,[byte[]]@())
     [IO.File]::WriteAllLines($reg,[string[]]@('YIL - Prima.fm'))
@@ -46,8 +58,27 @@ try {
     & $bat @params
     if($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $dest).Hash -ne (Get-FileHash -LiteralPath $source).Hash -or (Get-FileHash -LiteralPath $reg).Hash -ne $regHash){throw 'Voce preesistente con copia rimossa'}
     'OK prima copia, ripetizione, sostituzione, backup, recupero nome e registro invariato'
+
+    $sourceHash=(Get-FileHash -LiteralPath $source).Hash
+    [IO.File]::WriteAllText($ticket,'marzo')
+    Assert-NewOnlyRefused 'Registro stagionale'
+    Remove-Item -LiteralPath $ticket
+    [IO.File]::Copy($source,$third)
+    Assert-NewOnlyRefused 'Esiste gia una rotazione'
+    Remove-Item -LiteralPath $third
+    [IO.File]::WriteAllText($auto,'preesistente')
+    Assert-NewOnlyRefused 'La copia'
+    if([IO.File]::ReadAllText($auto) -ne 'preesistente'){throw 'Sostituzione non richiesta'}
+    Remove-Item -LiteralPath $auto
+    & $prepare -Partita $source -CartellaPartite $saves -BepInEx $folder -SoloNuova
+    if ((Get-FileHash -LiteralPath $auto).Hash -ne $sourceHash -or (Get-FileHash -LiteralPath $source).Hash -ne $sourceHash -or
+        [IO.File]::ReadAllLines($reg)[-1] -ne 'YIL - Test locale.fm'){throw 'Attivazione automatica'}
+    Assert-NewOnlyRefused 'La copia'
+    Remove-Item -LiteralPath $auto
+    Assert-NewOnlyRefused 'La copia'
+    'OK prima attivazione, copia protetta, registro orfano, rotazione e registro stagionale'
 } finally {
     if($backup -and $backup.FullName.StartsWith($folder+'\')){Remove-Item -LiteralPath $backup.FullName;[IO.Directory]::Delete($backup.Directory.FullName,$false);[IO.Directory]::Delete((Join-Path $folder 'YIL Backup'),$false)}
-    foreach ($item in @($dll,$source,$dest,$second,$reg,($reg+'.bak'))) {if(Test-Path -LiteralPath $item -PathType Leaf){Remove-Item -LiteralPath $item}}
+    foreach ($item in @($dll,$source,$dest,$second,$ticket,$auto,$third,$reg,($reg+'.bak'))) {if(Test-Path -LiteralPath $item -PathType Leaf){Remove-Item -LiteralPath $item}}
     foreach ($dir in @($cfg,$saves,$dllDir,(Join-Path $folder 'plugins'),$folder)){[IO.Directory]::Delete($dir,$false)}
 }
