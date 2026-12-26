@@ -2,8 +2,7 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 
 public sealed partial class Plugin
 {
-    private const int SingleIntakeDay = 30;
-    private DateTime singleIntakeAttempt;
+    private int singleIntakeAttemptYear;
     private DateTime singleIntakeComplete;
     private string? singleIntakeLastWaiting;
 
@@ -19,7 +18,8 @@ public sealed partial class Plugin
 
     private void ClearSingleIntake()
     {
-        singleIntakeAttempt = singleIntakeComplete = default;
+        singleIntakeAttemptYear = 0;
+        singleIntakeComplete = default;
         singleIntakeLastWaiting = null;
         ClearSingleKeeperReference();
     }
@@ -31,7 +31,7 @@ public sealed partial class Plugin
 
         for (int year = Math.Max(2027, day.Year); year <= until.Year; year++)
         {
-            DateTime intake = new(year, 7, SingleIntakeDay);
+            DateTime intake = new(year, 7, IntakeRouting.ScheduledDay);
             if (intake > day && intake < until)
                 return new(day, until, actor, session, selected, intake, HolidayTask.IntakeRouting);
         }
@@ -47,7 +47,7 @@ public sealed partial class Plugin
 
     private void SingleIntakeTick()
     {
-        if (day.Year < 2027 || day.Month != 7 || day.Day != SingleIntakeDay || day == singleIntakeAttempt ||
+        if (!IntakeRouting.IsDue(day, singleIntakeAttemptYear) ||
             !SingleIntakeSafe(day) || db is not { } reader || cachedSchools is not { } schools)
             return;
         var date = day;
@@ -121,14 +121,15 @@ public sealed partial class Plugin
         int alreadyUnder18 = verified.Count - intake.Length;
         var promotions = Graduation.PlanSeasonRollover(date, before);
         var moves = promotions.Concat(intake).ToArray();
+        singleIntakeAttemptYear = date.Year;
         if (moves.Select(move => move.Player.Unique).Distinct().Count() != moves.Length)
         {
-            singleIntakeAttempt = date;
             Warn("INTAKE combined stopped. A player appears in both plans.");
             return;
         }
 
-        singleIntakeAttempt = date;
+        if (date.Month!=7 || date.Day!=IntakeRouting.ScheduledDay)
+            Log.LogInfo($"INTAKE combined catch-up {date:yyyy-MM-dd} (scheduled {date.Year}-07-{IntakeRouting.ScheduledDay:00}).");
         Log.LogInfo($"INTAKE combined plan {date:yyyy-MM-dd}: promotions={promotions.Length}; " +
             string.Join(", ",cohortCounts) + ".");
         try
@@ -150,8 +151,9 @@ public sealed partial class Plugin
             foreach (var move in completed)
                 Log.LogInfo($"INTAKE combined move date={date:yyyy-MM-dd} uid={move.Player.Unique} " +
                             $"from={move.Player.Current} to={move.Destination}.");
-            ReviewSingleKeeperCoverage(date,reader);
+            int converted = ReviewSingleKeeperCoverage(date,reader);
             singleIntakeComplete = date;
+            ShowSingleIntakeNotice(date, completed.Count-intakeDone.Length, intakeDone.Length, converted);
         }
         catch (InvalidOperationException error)
         {

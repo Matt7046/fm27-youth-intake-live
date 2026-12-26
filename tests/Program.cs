@@ -339,6 +339,13 @@ var batch=new[]{one,two,three,four};
 Confirm(Academy.All.Length==37 && Academy.All.Count(a=>a.U23!=0)==4,"Italian pairs and B teams");
 Confirm(Academy.All.SelectMany(a=>new[]{a.Parent,a.U23,a.U20,a.U18}).Where(uid=>uid!=0).Distinct().Count()==115,"no shared teams");
 var routingJuventus=Academy.All.Single(a=>a.Parent==1139);
+Confirm(!IntakeRouting.IsDue(new(2026,7,30),0) && !IntakeRouting.IsDue(new(2028,7,29),0),
+    "summer routing never starts early");
+Confirm(IntakeRouting.IsDue(new(2028,7,30),0) && IntakeRouting.IsDue(new(2028,7,31),0) &&
+    IntakeRouting.IsDue(new(2028,8,6),0) && !IntakeRouting.IsDue(new(2028,8,7),0),
+    "summer routing catches up after a normal Continue but expires after a week");
+Confirm(!IntakeRouting.IsDue(new(2028,7,31),2028) && !IntakeRouting.IsDue(new(2028,8,1),2028) &&
+    IntakeRouting.IsDue(new(2029,7,30),2028), "one summer update attempt per season");
 var routingStart=new DateTime(2035,7,17);
 var routingCohort=Enumerable.Range(1,14).Select(id=>new Registration(id,id+1000,routingJuventus.Parent,
     routingJuventus.Parent,new(2019,2,1),routingStart,routingStart.AddYears(2),true)).ToArray();

@@ -1,4 +1,8 @@
-# Youth Intake Live 0.17.0
+# Youth Intake Live 0.17.1
+
+Se **Continua** attraversa il 30 luglio durante l’elaborazione, YIL recupera alla prima sosta utile fino al 6 agosto, con il riferimento pre-leva verificato nella stessa sessione. Fuori vacanza, **Gestione nuove leve** mostra il riepilogo delle operazioni concluse. Per aggiornare una copia YIL già registrata, chiudi FM e sostituisci i file del plugin.
+
+If **Continue** processes past 30 July, YIL catches up at the next safe stop through 6 August with a verified pre-intake reference from the same session. Outside a holiday, **Gestione nuove leve** summarises the completed changes. To update an existing registered career, close FM and replace the plugin files.
 
 Plugin opzionale Windows x64 per Italian Youth Revolution 0.96.0. Al primo salvataggio locale può creare e aprire la copia YIL. A ogni caricamento della copia mostra l’esito della verifica delle affiliate. Il 30 luglio riunisce i passaggi di categoria, l’assegnazione della nuova leva e il controllo portieri. La revisione dei contratti continua a usare i normali salvataggi di FM dal 1° giugno.
 

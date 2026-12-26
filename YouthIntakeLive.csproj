@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ColorsDev.FM27.YouthIntakeLive</AssemblyName>
-    <Version>0.17.0</Version>
+    <Version>0.17.1</Version>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <Lib>D:\FM27\BepInEx</Lib>
   </PropertyGroup>

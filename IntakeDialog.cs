@@ -8,10 +8,28 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 
 public sealed partial class Plugin {
     const string IntakeId="ColorsDev.YIL.Intake";
+    const string SingleIntakeNoticeId="ColorsDev.YIL.SingleIntakeComplete";
     IntakePause pause=new();
     bool intakeVisible,intakeUpdated;
     long intakeShownAt;
     DateTime intakeSkipped;
+
+    void ShowSingleIntakeNotice(DateTime date, int promoted, int routed, int keepers) {
+        if (split!=null || trip!=null || restarting || !SingleIntakeSafe(date) ||
+            DialogManager.Instance==null || FMDialogHandler.Instance is not {} ui) return;
+        try {
+            ui.CreateOkDialog(SingleIntakeNoticeId, "Gestione nuove leve",
+                "Youth Intake Live ha completato l’aggiornamento delle rose dei club gestiti dalla CPU.\n\n" +
+                $"Promozioni di categoria: {promoted}\n" +
+                $"Giovani della leva spostati in Under 18: {routed}\n" +
+                $"Giovani della leva convertiti in portieri: {keepers}\n\n" +
+                "Premi OK per tornare alla partita.",
+                new Il2CppSystem.Nullable<DoNotShowAgainDialogID>());
+            Log.LogInfo($"INTAKE completion notice requested {date:yyyy-MM-dd}.");
+        } catch (Exception e) {
+            Warn("INTAKE completion notice unavailable. " + e.Message);
+        }
+    }
 
     void WatchContinue(Harmony harmony) {
         try {

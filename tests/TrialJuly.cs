@@ -4,6 +4,11 @@ static class TrialJuly {
         ok(!Cycle.JulyTrial && Cycle.TrialName("YIL - Leva 096 Luglio.fm") &&
             Cycle.TrialName("YIL - Leva 096 Luglio B.fm") && Cycle.TrialName("YIL - Leva 096 Luglio C.fm") && !Cycle.TrialName("YIL - Staff 096 YIL017.fm"),"isolated test career");
         Cycle.JulyTrial=true;
+        ok(SpringDay.ValidJulyBasis(new(2028,6,19),new(2028,8,1)) &&
+            !SpringDay.ValidJulyBasis(new(2027,6,19),new(2028,8,1)) &&
+            !SpringDay.ValidJulyBasis(new(2028,7,31),new(2028,8,1)) &&
+            !SpringDay.ValidJulyBasis(new(2028,6,19),new(2028,8,7)),
+            "late normal play still verifies the keeper calendar within the active summer window");
         try {
             var gate=new IntakePause();
             var july=new DateTime(2027,7,14);

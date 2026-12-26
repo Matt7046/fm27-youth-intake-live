@@ -22,6 +22,10 @@ internal sealed record SpringDay(IntakeRatings Data, Dictionary<int,Registration
     internal static bool ValidBasis(DateTime saved,DateTime today) =>
         Calendar(saved,today) || (Cycle.Dynamic && Cycle.JulyTrial && Window(today) &&
         saved>=new DateTime(today.Year,7,15) && saved<=today);
+    internal static bool ValidJulyBasis(DateTime saved, DateTime today) =>
+        Cycle.JulyTrial && (today.Month==7 || IntakeRouting.IsRunDate(today)) &&
+        saved.Year==today.Year && saved<=today &&
+        saved>=new DateTime(today.Year,4,1) && saved<=new DateTime(today.Year,7,IntakeRouting.ScheduledDay);
     internal bool NeedsVisit(int parent) {
         if(parent==YouthBalance.SanMarinoAcademy || !Teams.TryGetValue(parent,out var members) ||
            members.Length==0 || !Facts.Snapshot.Families.ContainsKey(parent))return false;
@@ -58,9 +62,7 @@ internal sealed partial class ClubLists {
     internal SpringDay ObserveSpring(DateTime date,IntakeObservation basis,
         Dictionary<int,School> clubs,IEnumerable<int> known,bool verifiedJulyCalendar=false) {
         bool validDate=verifiedJulyCalendar
-            ? Cycle.JulyTrial && date.Month==7 && basis.Day.Year==date.Year && basis.Day<=date &&
-                basis.Day>=new DateTime(date.Year,4,1) &&
-                basis.Day<=new DateTime(date.Year,7,30)
+            ? SpringDay.ValidJulyBasis(basis.Day,date)
             : SpringDay.ValidBasis(basis.Day,date);
         Check(validDate && clubs.Count==basis.Snapshot.Families.Count,"Wrong calendar for intake");
         var rows=new List<YouthPlayer>();

@@ -1,4 +1,4 @@
-# Youth Intake Live 0.17.0
+# Youth Intake Live 0.17.1
 
 Plugin facoltativo per Football Manager 27 su Windows x64, collaudato con il database Italian Youth Revolution 0.96.0. Il gioco usa un solo allenatore in modalità singolo. Ogni aggiornamento di Football Manager va verificato prima di usare di nuovo il plugin.
 
@@ -16,6 +16,7 @@ Plugin facoltativo per Football Manager 27 su Windows x64, collaudato con il dat
 
 - La revisione dei contratti parte dal primo salvataggio utile dal 1° giugno, compreso l’autosalvataggio scelto in FM. Le richieste di svincolo riguardano le società CPU. Sono protetti il club che alleni, i prestiti e almeno tre portieri della prima squadra.
 - Il 30 luglio YIL gestisce i passaggi fuori età nelle 37 società verificate, la destinazione Under 18 della leva dei quattro club con Under 23 gestiti dalla CPU e il controllo portieri. Una vacanza che attraversa la data include un rientro tecnico, seguito dalla ripartenza quando i controlli si concludono.
+- Se **Continua** attraversa il 30 luglio ancora in elaborazione, YIL recupera alla prima pausa utile fino al 6 agosto, quando ha già acquisito nella sessione il riferimento verificato prima della leva. Fuori vacanza, **Gestione nuove leve** mostra le promozioni, i giovani spostati in Under 18 e i portieri ottenuti dalla leva. Premi **OK** per tornare alla partita.
 - Il controllo portieri cerca fino a due portieri in età. Dove serve e la leva è verificata, converte fino a due nuovi tesserati scelti dal potenziale più basso, con l’abilità attuale come criterio in caso di parità. I giocatori già in rosa sono preservati. La verifica del collaudo considera anche i portieri disponibili nel resto del club.
 - Gli autosalvataggi trimestrali vanno bene. Se manca un salvataggio della nuova stagione, YIL può usare l’ultima copia verificata dello stesso anno per le società già note. Una neopromossa che il plugin non può verificare viene saltata mentre le altre proseguono.
 - Se FM registra un nuovo tesserato direttamente in prima squadra e manca l’assegnazione giovanile, il plugin prosegue con i passaggi verificabili. In quel caso il giovane rimane nella rosa scelta da FM.

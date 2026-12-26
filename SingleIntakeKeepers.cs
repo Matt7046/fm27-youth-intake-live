@@ -30,7 +30,8 @@ public sealed partial class Plugin {
     }
 
     void ObserveSingleKeeperReference() {
-        if (day.Year<2027 || day.Month is <6 or >7 ||
+        if (day.Year<2027 ||
+            (day.Month is <6 or >7 && (singleKeeperSeasonReader==null || !IntakeRouting.IsDue(day, singleIntakeAttemptYear))) ||
             !juneSession || !CareerContext() || blocked || managerChanged || checkRecovery ||
             db is not { } reader || initial==null ||
             control==null || control.IsLoading || File.Exists(StopFile)) return;
@@ -90,7 +91,7 @@ public sealed partial class Plugin {
     }
 
     void ObserveCurrentKeeperSeason(ClubLists reader) {
-        if (day.Month!=7 || singleKeeperSeasonCalendar!=null) return;
+        if (singleKeeperSeasonCalendar!=null || (day.Month!=7 && singleKeeperSeasonReader==null)) return;
         var basis=singleKeeperCalendar!;
         if (basis.Day.Month==7) {
             singleKeeperSeasonCalendar=basis;
@@ -127,14 +128,14 @@ public sealed partial class Plugin {
             if (!ReviewRun.Regular(path))continue;
             var saved=SaveSummary.Load(path,out var identity);
             if (identity==juneId && saved.Club==initial!.Club && saved.Date<=day && saved.Date.Year==day.Year &&
-                (currentSeason ? saved.Date.Month==7 :
+                (currentSeason ? saved.Date.Month==7 && saved.Date.Day<=IntakeRouting.ScheduledDay :
                     saved.Date>=new DateTime(day.Year,4,1) && saved.Date<new DateTime(day.Year,7,15)))
                 return path;
         }
         return null;
     }
 
-    void ReviewSingleKeeperCoverage(DateTime date, ClubLists reader) {
+    int ReviewSingleKeeperCoverage(DateTime date, ClubLists reader) {
         bool Stable()=>SingleIntakeSafe(date);
         var before=singleKeeperReference!;
         var schools=singleKeeperSchools!;
@@ -195,6 +196,7 @@ public sealed partial class Plugin {
         }
         Log.LogInfo($"INTAKE keeper coverage date={date:yyyy-MM-dd} clubs={checkedClubs} converted={converted} " +
                     $"under18BelowTwo={shortUnder18} clubsWithoutKeeper={missing.Count} IDs={string.Join(",",missing)}.");
+        return converted;
     }
 
     static IntakeDay? SingleKeeperCohort(DateTime date,Academy club,YouthPlayer[] members,

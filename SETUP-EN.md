@@ -1,4 +1,4 @@
-# Youth Intake Live 0.17.0
+# Youth Intake Live 0.17.1
 
 Optional Windows x64 plugin for Football Manager 27, tested with the Italian Youth Revolution 0.96.0 database. Use one manager in a single-player career. Verify compatibility after an FM game update before using the plugin again.
 
@@ -16,6 +16,7 @@ Optional Windows x64 plugin for Football Manager 27, tested with the Italian You
 
 - Contract reviews use the first eligible save from 1 June, including a regular FM autosave. Release requests apply to AI clubs. Your club, loan players and at least three senior goalkeepers are protected.
 - On 30 July YIL handles age-group moves at 37 verified clubs, places the intake into the U18s at the four AI clubs with U23s, and checks goalkeeper coverage. A holiday across that date includes a technical return and resumes when the checks finish.
+- If **Continue** processes past 30 July, YIL catches up at the next safe stop through 6 August, provided this session already captured the verified pre-intake reference. Outside a holiday, **Gestione nuove leve** shows age-group promotions, intake players moved to the U18s and goalkeeper conversions. Select **OK** to return to the game.
 - The goalkeeper check aims for up to two age-eligible keepers. When the intake can be verified, it can convert up to two newly signed youth players, selecting the lowest potential and using current ability to break ties. Existing squad members are preserved. The test also checks keeper availability across the whole club.
 - Quarterly autosaves are supported. If a new-season save is unavailable, the plugin can use the latest verified save from the same calendar year for clubs it knows. An unverified newly promoted club is skipped while the rest continue.
 - If FM registers a new intake player directly in the first team without a youth assignment, YIL continues with the verified moves. The player remains in the squad assigned by FM.

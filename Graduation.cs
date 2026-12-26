@@ -47,6 +47,16 @@ internal readonly record struct Registration(int Person,int Unique,int Parent,in
 internal readonly record struct Promotion(Registration Player,int Destination);
 
 internal static class IntakeRouting {
+    internal const int ScheduledDay = 30;
+
+    // Let a normal Continue cross the scheduled day, but never replay the
+    // summer update against a roster from later in the season.
+    internal static bool IsRunDate(DateTime day) => day.Year>=2027 &&
+        (day.Month==7 && day.Day>=ScheduledDay || day.Month==8 && day.Day<=6);
+
+    internal static bool IsDue(DateTime day, int attemptedYear) =>
+        day.Year!=attemptedYear && IsRunDate(day);
+
     internal static bool VerifiedCohort(Registration[] players) =>
         players.Length>=5 && players.Select(player=>player.Start).Distinct().Count()==1;
 
