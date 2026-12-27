@@ -4,7 +4,8 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 
 // Evidence is from the actual season, including promoted teams and Serie C.
 // FM's transient team numbers are checked against the live club before dispatch.
-internal sealed record YouthFamily(Academy Club, bool Primavera, Dictionary<int,int> Teams);
+internal sealed record YouthFamily(Academy Club, bool Primavera, Dictionary<int,int> Teams,
+    bool SammarineseCalendar=false);
 internal readonly record struct YouthPlayer(int Parent, int Current, int Id, DateTime Birth,
     DateTime Start, DateTime End, int Gk, bool Owned) {
     internal bool Available(DateTime day) => Owned && Id>0 && Birth!=default &&
@@ -47,8 +48,10 @@ internal sealed record YouthSnapshot(Dictionary<int,YouthFamily> Families, Youth
         foreach(var line in lines.Skip(1).SkipLast(1)) {
             var fields=line.Split('\t');
             int[] x=fields.Skip(1).Select(s=>int.Parse(s,CultureInfo.InvariantCulture)).ToArray();
-            if (fields[0]=="T" && x.Length==9 && players.Count==0 && x[4] is 0 or 1) {
+            if (fields[0]=="T" && x.Length is 9 or 10 && players.Count==0 && x[4] is 0 or 1) {
                 var a=new Academy("YIR "+x[0],x[0],x[1],x[2],x[3]);
+                if (x.Length==10 && (x[9] is not (0 or 1) || x[9]==1 && a.Parent!=YouthBalance.SanMarinoAcademy))
+                    throw new InvalidDataException("Invalid Sammarinese calendar marker");
                 if (a.U23<0 || (a.U23==0 && x[8]!=0) ||
                     a.U23>0 && !Academy.All.Any(b=>b.Parent==a.Parent && b.U23==a.U23))
                     throw new InvalidDataException("Unknown U23");
@@ -58,7 +61,7 @@ internal sealed record YouthSnapshot(Dictionary<int,YouthFamily> Families, Youth
                         !clubs.Add(x[i]) || !teams.Add(x[5+i])) throw new InvalidDataException("Youth affiliate");
                     map.Add(x[i],x[5+i]);
                 }
-                families.Add(a.Parent,new(a,x[4]==1,map));
+                families.Add(a.Parent,new(a,x[4]==1,map,x.Length==10 && x[9]==1));
             } else if (fields[0]=="P" && x.Length==8 && families.TryGetValue(x[0],out var family) &&
                 family.Teams.ContainsKey(x[1]) && (x[2]>0 && people.Add(x[2]) || x[2]==0 && x[7]==0) &&
                 x[6] is >=-1 and <=20 && x[7] is 0 or 1) {
@@ -97,6 +100,34 @@ internal static class YouthBalance {
         var a=f.Club;
         if (f.Primavera && birth>=Graduation.PrimaveraFrom(season)) return a.U20;
         return a.U23>0?a.U23:a.Parent;
+    }
+
+    internal static YouthPlayer[] FillFromOlderSquads(YouthFamily family,YouthPlayer[] roster,DateTime day,
+        HashSet<int> available) {
+        const int matchMinimum=11;
+        var club=family.Club;
+        if (club.U20<=0 || club.U18<=0 || club.Parent==SanMarinoAcademy && !family.SammarineseCalendar)
+            return Array.Empty<YouthPlayer>();
+        int season=Season(day);
+        var owned=roster.Where(p=>p.Parent==club.Parent && p.Available(day)).ToArray();
+        var older=owned.Where(p=>p.Current==club.U20 && p.Birth>=Graduation.PrimaveraFrom(season)).ToArray();
+        var cutoff=Graduation.AllieviFrom(season);
+        int eligible=owned.Count(p=>p.Current==club.U18 && p.Birth>=cutoff);
+        int limit=matchMinimum-eligible;
+        if (family.Primavera) {
+            if (!older.Any(p=>p.Gk==20))return Array.Empty<YouthPlayer>();
+            limit=Math.Min(limit,older.Count(p=>p.Gk is >=1 and <20)-10);
+        }
+        if (limit<=0)return Array.Empty<YouthPlayer>();
+        var youthDonors=older.Where(p=>p.Birth>=cutoff && p.Gk is >=1 and <20 && available.Contains(p.Id))
+            .OrderByDescending(p=>p.Birth).ThenBy(p=>p.Id).Take(limit).ToArray();
+        if (club.Parent!=SanMarinoAcademy || youthDonors.Length==limit)return youthDonors;
+        var firstTeam=owned.Where(p=>p.Current==club.Parent).ToArray();
+        if (!firstTeam.Any(p=>p.Gk==20))return youthDonors;
+        int spare=Math.Min(limit-youthDonors.Length,firstTeam.Count(p=>p.Gk is >=1 and <20)-10);
+        var seniorDonors=firstTeam.Where(p=>p.Birth>=cutoff && p.Gk is >=1 and <20 && available.Contains(p.Id))
+            .OrderByDescending(p=>p.Birth).ThenBy(p=>p.Id).Take(Math.Max(spare,0));
+        return youthDonors.Concat(seniorDonors).ToArray();
     }
     // A plan alone is never permission to send. Match the current registration,
     // the destination and, for a keeper, the remaining cover in the other squad.
@@ -214,7 +245,7 @@ internal static class YouthBalance {
             }
             bool unknown=rows.Length==0 || rows.Any(p=>p.Gk<0 || p.Gk==20 && p.Birth==default);
             KeeperStatus status;
-            if (keepers.Any(x=>x.Current==a.U18)) status=KeeperStatus.Covered;
+            if (keepers.Any(x=>x.Current==a.U18 && x.Available(day))) status=KeeperStatus.Covered;
             else if (a.Parent==SanMarinoAcademy) status=KeeperStatus.Protected;
             else if (unknown) status=KeeperStatus.Uncertain;
             else if (keepers.Length==0) status=KeeperStatus.Missing;

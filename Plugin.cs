@@ -9,7 +9,7 @@ using Flags=FM.UI.ContinueManagerModule.ContinueFlowFlags;
 
 namespace ColorsDev.FM27.YouthIntakeLive;
 
-[BepInPlugin(Id,"Youth Intake Live","0.17.1")]
+[BepInPlugin(Id,"Youth Intake Live","0.18.0")]
 public sealed partial class Plugin : BasePlugin
 {
     const string Id="tech.colorsdev.fm27.youth-intake-live";
@@ -347,12 +347,15 @@ public sealed partial class Plugin : BasePlugin
             var applied=tabs.m_appliedHumanJobState;
             Log.LogInfo($"Manager on load actual={(actual.HasValue?actual.Value.ToString():"none")} applied={(applied.HasValue?applied.Value.ToString():"none")} noManager={tabs.m_hasNoCurrentManager}");
             if (tabs.m_hasNoCurrentManager || !actual.HasValue || (applied.HasValue && applied.Value!=actual.Value)) return;
-            job=actual.Value switch {
+            var snapshot=actual.Value switch {
                 HumanJobState.ClubManager=>Job.Club,
                 HumanJobState.NationManager=>Job.Country,
                 HumanJobState.Unemployed=>Job.Unemployed,
                 _=>Job.Unknown
             };
+            // FM can still expose 0 in both snapshot fields after a definite job event.
+            // The event and the career reset invalidate this value when the manager changes.
+            if(snapshot!=Job.Unknown)job=snapshot;
         } catch(Exception e) { Warn("Job on load "+e.Message); }
     }
     static void Frame() {
@@ -408,7 +411,7 @@ public sealed partial class Plugin : BasePlugin
             return;
         }
         if (p.holidayEnabled) {
-            try { p.inTick=true; p.HolidayFrame(); p.ContinueBreak(); }
+            try { p.inTick=true; p.ObserveHolidayUnemployment(); p.HolidayFrame(); p.ContinueBreak(); }
             catch(Exception e) { p.CancelBreak("holiday check failed"); p.Warn("Holiday check "+e.Message); }
             finally { p.inTick=false; }
         }

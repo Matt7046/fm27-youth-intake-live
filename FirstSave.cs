@@ -8,6 +8,12 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 // apostrophes in a career title do not pass through cmd.exe.
 internal sealed record FirstSave(string Source,string Destination) {
     internal string Name=>Path.GetFileName(Destination);
+    internal static bool MatchesJob(SaveSummary saved,Job job,bool known,int? team,bool blankLiveJob) {
+        // FM can clear the live team without emitting another job event after resignation.
+        if (saved.Unemployed && job==Job.Club && blankLiveJob && team is null or <0)
+            job=Job.Unknown;
+        return JuneReview.VerifiedJob(saved,job,known,team);
+    }
     internal static FirstSave? FromTitle(string games,string? title,string? selected,string? folder) {
         if(string.IsNullOrWhiteSpace(title) || title!=title.Trim() || selected!="" || folder!="" ||
            title.IndexOfAny(Path.GetInvalidFileNameChars())>=0 || title.EndsWith('.') ||

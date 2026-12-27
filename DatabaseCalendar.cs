@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace ColorsDev.FM27.YouthIntakeLive;
 
 internal static class DatabaseCalendar {
-    internal static bool UsesJulyIntake(string reader,string save) {
+    internal static string Identify(string reader,string save) {
         var start=new ProcessStartInfo(reader) {
             WorkingDirectory=Path.GetDirectoryName(reader)!, UseShellExecute=false, CreateNoWindow=true,
             WindowStyle=ProcessWindowStyle.Hidden, RedirectStandardOutput=true, RedirectStandardError=true
@@ -21,8 +21,7 @@ internal static class DatabaseCalendar {
         if (process.ExitCode!=0)
             throw new InvalidDataException("Calendar reader: "+error.GetAwaiter().GetResult().Trim());
         return result switch {
-            "iyr-096"=>true,
-            "legacy"=>false,
+            "iyr-096" or "iyr-100" or "legacy"=>result,
             _=>throw new InvalidDataException("Unknown calendar reader response")
         };
     }

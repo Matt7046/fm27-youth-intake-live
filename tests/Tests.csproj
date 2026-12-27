@@ -26,6 +26,8 @@
     <Compile Include="../HolidayLeg.cs" Link="HolidayLeg.cs"/>
     <Compile Include="../AcademyLists.cs" Link="AcademyLists.cs"/>
     <Compile Include="../JulyRoster.cs" Link="JulyRoster.cs"/>
+    <Compile Include="../JulyReference.cs" Link="JulyReference.cs"/>
+    <Compile Include="../DeferredIntake.cs" Link="DeferredIntake.cs"/>
     <Compile Include="../Career.cs" Link="Career.cs"/>
     <Compile Include="../FirstSave.cs" Link="FirstSave.cs"/>
     <Compile Include="../ReloadCheck.cs" Link="ReloadCheck.cs"/>

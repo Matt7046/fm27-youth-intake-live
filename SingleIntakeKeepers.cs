@@ -9,7 +9,9 @@ public sealed partial class Plugin {
     IntakeObservation? singleKeeperSeasonCalendar;
     IntakeObservation? singleKeeperReference;
     Dictionary<int,ClubLists.School>? singleKeeperSchools;
+    HashSet<int>? singleKeeperCatchUp;
     int singleKeeperYear;
+    bool checkedJulyReference;
     long nextSingleKeeperCheck, singleKeeperSeasonStarted;
 
     bool WaitingForJulyCalendar =>
@@ -25,13 +27,15 @@ public sealed partial class Plugin {
         singleKeeperCalendar=null;
         singleKeeperReference=null;
         singleKeeperSchools=null;
+        singleKeeperCatchUp=null;
         singleKeeperYear=0;
+        checkedJulyReference=false;
         nextSingleKeeperCheck=singleKeeperSeasonStarted=0;
     }
 
     void ObserveSingleKeeperReference() {
         if (day.Year<2027 ||
-            (day.Month is <6 or >7 && (singleKeeperSeasonReader==null || !IntakeRouting.IsDue(day, singleIntakeAttemptYear))) ||
+            (day.Month is <6 or >7 && !IntakeRouting.IsRunDate(day)) ||
             !juneSession || !CareerContext() || blocked || managerChanged || checkRecovery ||
             db is not { } reader || initial==null ||
             control==null || control.IsLoading || File.Exists(StopFile)) return;
@@ -49,13 +53,49 @@ public sealed partial class Plugin {
         try {
             if (singleKeeperReference!=null) {
                 ObserveCurrentKeeperSeason(reader);
+                if (singleKeeperCatchUp is {} clubs && SingleIntakeSafe(day) && IntakeRouting.IsRunDate(day)) {
+                    singleKeeperCatchUp=null;
+                    var catchUpDate=day;
+                    int converted=ReviewSingleKeeperCoverage(catchUpDate,reader,clubs);
+                    Log.LogInfo($"INTAKE keeper catch-up date={catchUpDate:yyyy-MM-dd} clubs={clubs.Count} converted={converted}.");
+                    if (cachedSchools is {} standard && IntakeProtectedClub(standard) is {} protect) {
+                        ReviewCalendarPrimavera(catchUpDate,reader,standard,protect);
+                        FillShortUnder18(catchUpDate,reader,protect);
+                    }
+                }
                 return;
             }
 
-            if (day.Month==7 && day.Day>14) return;
+            bool afterIntake=day.Month>7 || day.Month==7 && day.Day>14;
+            var referencePath=Path.Combine(juneFolder,$"july-reference-{day.Year}.json");
+            if (afterIntake && !checkedJulyReference) {
+                checkedJulyReference=true;
+                var savedReference=JulyReference.Read(referencePath);
+                if (savedReference?.Matches(juneId,initial.Club,initial.Date,day)==true) {
+                    var families=savedReference.Families.ToDictionary(f=>f.Club.Parent);
+                    var clubs=families.ToDictionary(p=>p.Key,p=>p.Value.Club);
+                    var restoredSchools=reader.Schools(calendar:clubs);
+                    if (restoredSchools.Count!=families.Count || families.Any(p=>
+                        !restoredSchools.TryGetValue(p.Key,out var school) || school.A!=p.Value.Club ||
+                        school.Sides.Count!=p.Value.Teams.Count || p.Value.Teams.Any(team=>
+                            !school.Sides.TryGetValue(team.Key,out var side) || team.Value!=side.Id)))
+                        throw new InvalidDataException("Changed academy IDs in restored July reference");
+                    var snapshot=new YouthSnapshot(families,Array.Empty<YouthPlayer>());
+                    var known=savedReference.Known.ToHashSet();
+                    var potentials=savedReference.Potentials.ToDictionary(p=>p.Key,p=>(0,p.Value));
+                    singleKeeperCalendar=new(savedReference.Calendar,snapshot,known,potentials);
+                    singleKeeperReference=new(savedReference.Observed,snapshot,known,new());
+                    singleKeeperSchools=restoredSchools;
+                    Log.LogInfo($"INTAKE keeper reference restored {savedReference.Observed:yyyy-MM-dd} " +
+                                $"clubs={restoredSchools.Count} identities={known.Count}.");
+                    ObserveCurrentKeeperSeason(reader);
+                    return;
+                }
+            }
+
             if (singleKeeperCalendar==null) {
                 if (singleKeeperReader==null) {
-                    var path=FindSingleKeeperCalendar(currentSeason:false);
+                    var path=FindSingleKeeperCalendar(currentSeason:false,referenceOnly:afterIntake);
                     if (path!=null) {
                         var saved=SaveSummary.Load(path);
                         singleKeeperReader=new ReviewRun(ReaderPath,ReaderSHA,KeeperRoot,path,saved.Date,juneId,initial.Club,true,true,transientInput:true);
@@ -68,19 +108,35 @@ public sealed partial class Plugin {
                 singleKeeperReader.Dispose();
                 singleKeeperReader=null;
             }
-            if (day.Month!=7 || day.Day<10) return;
+            if (!afterIntake && !JulyReference.BeforeIntake(day)) return;
 
-            var date=day;
             var calendar=singleKeeperCalendar;
+            if (afterIntake && !JulyReference.BeforeIntake(calendar.Day)) {
+                // A spring calendar alone cannot establish a pre-intake roster
+                // after resuming in July. Look for an actual July rotation save.
+                singleKeeperCalendar=null;
+                return;
+            }
+            var date=day;
             var map=calendar.Snapshot.Families.ToDictionary(p=>p.Key,p=>p.Value.Club);
             var schools=reader.Schools(calendar:map);
-            var observation=reader.ObserveSpring(date,calendar,schools,calendar.Known,verifiedJulyCalendar:true).Facts;
+            var live=reader.ObserveSpring(date,calendar,schools,calendar.Known,verifiedJulyCalendar:true).Facts;
             if (day!=date || !CareerContext() || control.IsLoading || (control.m_gameStateFlags & excluded)!=0)
                 return;
+            var observation=afterIntake?calendar:live;
+            var recorded=new JulyReference(juneId,initial.Club,observation.Day,calendar.Day,
+                calendar.Snapshot.Families.Values.ToArray(),observation.Known.ToArray(),
+                calendar.Levels.Where(p=>p.Value.PA is >=1 and <=200).ToDictionary(p=>p.Key,p=>p.Value.PA));
+            if (!recorded.Matches(juneId,initial.Club,date,date))
+                throw new InvalidDataException("Invalid July reference");
             singleKeeperSchools=schools;
             singleKeeperReference=observation;
-            Log.LogInfo($"INTAKE keeper reference {date:yyyy-MM-dd} clubs={schools.Count} identities={observation.Known.Count}.");
-        } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or IOException) {
+            recorded.Write(referencePath);
+            Log.LogInfo($"INTAKE keeper reference {observation.Day:yyyy-MM-dd} clubs={schools.Count} " +
+                        $"identities={observation.Known.Count} source={(afterIntake?"rotation":"live")}.");
+            if (afterIntake)ObserveCurrentKeeperSeason(reader);
+        } catch (Exception error) when (error is InvalidDataException or InvalidOperationException or IOException or
+            UnauthorizedAccessException or System.Text.Json.JsonException) {
             singleKeeperReader?.Dispose();
             singleKeeperReader=null;
             singleKeeperSeasonReader?.Dispose();
@@ -91,7 +147,7 @@ public sealed partial class Plugin {
     }
 
     void ObserveCurrentKeeperSeason(ClubLists reader) {
-        if (singleKeeperSeasonCalendar!=null || (day.Month!=7 && singleKeeperSeasonReader==null)) return;
+        if (singleKeeperSeasonCalendar!=null) return;
         var basis=singleKeeperCalendar!;
         if (basis.Day.Month==7) {
             singleKeeperSeasonCalendar=basis;
@@ -113,29 +169,34 @@ public sealed partial class Plugin {
         var schools=reader.Schools(calendar:map);
         if (schools.Count!=map.Count || !schools.ContainsKey(YouthBalance.SanMarinoAcademy))
             throw new InvalidDataException("Incomplete live academy list for the current season.");
-        var newcomers=schools.Keys.Except(singleKeeperSchools!.Keys).OrderBy(id=>id);
+        var newcomers=schools.Keys.Except(singleKeeperSchools!.Keys).ToHashSet();
         Log.LogInfo($"INTAKE keeper new season confirmed {calendar.Day:yyyy-MM-dd} clubs={schools.Count} " +
-                    $"newcomers={string.Join(",",newcomers)}.");
+                    $"newcomers={string.Join(",",newcomers.OrderBy(id=>id))}.");
+        if (singleIntakeComplete.Year==day.Year) singleKeeperCatchUp=newcomers;
         singleKeeperSeasonCalendar=calendar;
         singleKeeperSchools=schools;
         singleKeeperSeasonReader.Dispose();
         singleKeeperSeasonReader=null;
     }
 
-    string? FindSingleKeeperCalendar(bool currentSeason) {
+    string? FindSingleKeeperCalendar(bool currentSeason,bool referenceOnly=false) {
         foreach (var slot in SaveRotation.Slots(approved)) {
             var path=Path.Combine(Games,slot.FileName);
             if (!ReviewRun.Regular(path))continue;
-            var saved=SaveSummary.Load(path,out var identity);
+            SaveSummary saved;
+            string identity;
+            try { saved=SaveSummary.Load(path,out identity); }
+            catch (Exception error) when (error is IOException or InvalidDataException) { continue; }
             if (identity==juneId && saved.Club==initial!.Club && saved.Date<=day && saved.Date.Year==day.Year &&
-                (currentSeason ? saved.Date.Month==7 && saved.Date.Day<=IntakeRouting.ScheduledDay :
+                (!referenceOnly || JulyReference.BeforeIntake(saved.Date) && saved.Date<=initial.Date) &&
+                (currentSeason ? saved.Date.Month==7 || IntakeRouting.IsRunDate(saved.Date) :
                     saved.Date>=new DateTime(day.Year,4,1) && saved.Date<new DateTime(day.Year,7,15)))
                 return path;
         }
         return null;
     }
 
-    int ReviewSingleKeeperCoverage(DateTime date, ClubLists reader) {
+    int ReviewSingleKeeperCoverage(DateTime date, ClubLists reader, HashSet<int>? onlyClubs=null) {
         bool Stable()=>SingleIntakeSafe(date);
         var before=singleKeeperReference!;
         var schools=singleKeeperSchools!;
@@ -149,7 +210,9 @@ public sealed partial class Plugin {
         int converted=0;
         int protect = IntakeProtectedClub(cachedSchools!) ??
             throw new InvalidDataException("Manager club cannot be verified for intake");
-        foreach (var school in schools.Values.OrderBy(s=>s.A.Parent)) {
+        var reviewClubs=schools.Values.Where(s=>onlyClubs==null || onlyClubs.Contains(s.A.Parent))
+            .OrderBy(s=>s.A.Parent).ToArray();
+        foreach (var school in reviewClubs) {
             if (school.A.Parent==YouthBalance.SanMarinoAcademy || JuneReview.InScope(school.A,protect))continue;
             int parent=school.A.Parent;
             var members=clubs[parent].ToArray();
@@ -182,9 +245,12 @@ public sealed partial class Plugin {
         if (!Stable())throw new InvalidDataException("Intake context changed after keeper verification.");
         var final=after.Facts.Snapshot.Players.ToLookup(p=>p.Parent);
         var cutoff=Graduation.AllieviFrom(date.Year);
+        var firstIntakeDay=new DateTime(date.Year,7,15);
+        var lastIntakeDay=firstIntakeDay.AddDays(2);
+        var initialIntake=current.Facts.Snapshot.Players.ToLookup(p=>p.Parent);
         int checkedClubs=0, shortUnder18=0;
         var missing=new List<int>();
-        foreach (var school in schools.Values.OrderBy(s=>s.A.Parent)) {
+        foreach (var school in reviewClubs) {
             if (school.A.Parent==YouthBalance.SanMarinoAcademy)continue;
             int parent=school.A.Parent;
             var players=final[parent].Where(p=>p.Birth>=cutoff && p.Available(date)).ToArray();
@@ -193,6 +259,16 @@ public sealed partial class Plugin {
             checkedClubs++;
             if (team<IntakeKeeper.TargetKeepers)shortUnder18++;
             if (club==0)missing.Add(parent);
+
+            int eligibleInU18=players.Count(p=>p.Current==school.A.U18);
+            if (eligibleInU18<11) {
+                var newIntake=initialIntake[parent].Where(p=>p.Birth>=cutoff && p.Available(date) &&
+                    p.Start>=firstIntakeDay && p.Start<=lastIntakeDay && !before.Known.Contains(p.Id)).ToArray();
+                int overage=final[parent].Count(p=>p.Current==school.A.U18 && p.Birth<cutoff && p.Available(date));
+                Log.LogInfo($"INTAKE U18 roster date={date:yyyy-MM-dd} parent={parent} " +
+                            $"eligible={eligibleInU18} overage={overage} eligibleInOtherSquads={players.Length-eligibleInU18} " +
+                            $"newClubIntake={newIntake.Length} newIntakeOutsideU18={newIntake.Count(p=>p.Current!=school.A.U18)}.");
+            }
         }
         Log.LogInfo($"INTAKE keeper coverage date={date:yyyy-MM-dd} clubs={checkedClubs} converted={converted} " +
                     $"under18BelowTwo={shortUnder18} clubsWithoutKeeper={missing.Count} IDs={string.Join(",",missing)}.");

@@ -1,24 +1,25 @@
-# Youth Intake Live 0.17.1
+# Youth Intake Live 0.18.0
 
-Optional Windows x64 plugin for Football Manager 27, tested with the Italian Youth Revolution 0.96.0 database. Use one manager in a single-player career. Verify compatibility after an FM game update before using the plugin again.
+Optional Windows x64 plugin for Football Manager 27, tested with the Italian Youth Revolution 1.00.0 database. Use one manager in a single-player career. Verify compatibility after an FM game update before using the plugin again.
 
 ## Installation
 
 1. Exit Football Manager. Install BepInEx 6 for Unity IL2CPP, Windows x64. The test used build 785. Start FM once to finish setting up BepInEx, then exit.
 2. Extract this ZIP’s `BepInEx` folder into your game installation. Check that `BepInEx/plugins/YouthIntakeLive` contains both DLLs, `YILReview.exe`, `PreparaCarriera.bat` and `PreparaCarriera.ps1`.
-3. Enable one Italian Youth Revolution 0.96.0 FMF and start a new career. To match the test setup, make Italy playable down to the national Under 18 Serie C league. Save locally.
+3. Enable one Italian Youth Revolution 1.00.0 FMF and start a new career. To match the test setup, make Italy playable down to the national Under 18 Serie C league. Save locally.
 4. On the first save, choose **Sì, attiva** (Yes, enable). FM creates and opens a copy prefixed `YIL - `. Keep the original as a backup. The load message shows how many clubs and affiliates were verified.
 5. To prepare a copy manually from a compatible local save, exit FM, run `PreparaCarriera.bat`, select the original and then open the `YIL - ` copy directly. Keep the original base filename when using rotating saves.
 
 [BepInEx 6, build 785](https://builds.bepinex.dev/projects/bepinex_be/785/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip) · [Italian Youth Revolution](https://colorsdev.tech/fm27-italian-youth-revolution/) · [Youth Intake Live](https://colorsdev.tech/fm27-youth-intake-live/)
 
-## What it does with Italian Youth Revolution 0.96.0
+## What it does with Italian Youth Revolution 1.00.0
 
 - Contract reviews use the first eligible save from 1 June, including a regular FM autosave. Release requests apply to AI clubs. Your club, loan players and at least three senior goalkeepers are protected.
 - On 30 July YIL handles age-group moves at 37 verified clubs, places the intake into the U18s at the four AI clubs with U23s, and checks goalkeeper coverage. A holiday across that date includes a technical return and resumes when the checks finish.
-- If **Continue** processes past 30 July, YIL catches up at the next safe stop through 6 August, provided this session already captured the verified pre-intake reference. Outside a holiday, **Gestione nuove leve** shows age-group promotions, intake players moved to the U18s and goalkeeper conversions. Select **OK** to return to the game.
+- If **Continue** processes past 30 July, YIL catches up at the next safe stop through 6 August, provided there is a verified pre-intake reference for that career. Outside a holiday, **Gestione nuove leve** shows age-group promotions, intake players moved to the U18s and goalkeeper conversions. Select **OK** to return to the game.
 - The goalkeeper check aims for up to two age-eligible keepers. When the intake can be verified, it can convert up to two newly signed youth players, selecting the lowest potential and using current ability to break ties. Existing squad members are preserved. The test also checks keeper availability across the whole club.
+- After a reload, YIL checks the pre-intake reference and picks up pending actions that still match the save. When you reload the exact save that triggered the contract requests, it revalidates the requests that are still applicable.
 - Quarterly autosaves are supported. If a new-season save is unavailable, the plugin can use the latest verified save from the same calendar year for clubs it knows. An unverified newly promoted club is skipped while the rest continue.
 - If FM registers a new intake player directly in the first team without a youth assignment, YIL continues with the verified moves. The player remains in the squad assigned by FM.
 
-[Ten-season results and squad sizes](https://colorsdev.tech/fm27-italian-youth-revolution/#collaudo)
+[Test results and squad sizes](https://colorsdev.tech/fm27-italian-youth-revolution/#collaudo)

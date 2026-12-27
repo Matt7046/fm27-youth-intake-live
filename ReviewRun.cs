@@ -8,6 +8,7 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 // Its only output used by the game is a bounded table of statistical evidence.
 internal sealed class ReviewRun : IDisposable {
     readonly Process process;
+    readonly Task<string> readerError;
     readonly bool academyOnly,transientInput;
     readonly string folder,backup;
     internal readonly string Source,Hash;
@@ -47,7 +48,7 @@ internal sealed class ReviewRun : IDisposable {
             throw new InvalidDataException("The save changed during review");
         var start=new ProcessStartInfo(exe) {
             WorkingDirectory=Path.GetDirectoryName(exe)!,UseShellExecute=false,CreateNoWindow=true,
-            WindowStyle=ProcessWindowStyle.Hidden
+            WindowStyle=ProcessWindowStyle.Hidden,RedirectStandardError=true
         };
         start.ArgumentList.Add(backup);
         start.ArgumentList.Add(day.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture));
@@ -55,6 +56,7 @@ internal sealed class ReviewRun : IDisposable {
         start.ArgumentList.Add(Hash);
         if (youth)start.ArgumentList.Add(spring?"--spring":"--youth");
         process=Process.Start(start)??throw new InvalidOperationException("Could not start YILReview");
+        readerError=process.StandardError.ReadToEndAsync();
     }
     internal Dictionary<int,Academy> Scope {get; private set;}=new();
     internal bool WaitForResult(int ms)=>process.WaitForExit(ms);
@@ -72,7 +74,13 @@ internal sealed class ReviewRun : IDisposable {
         var complete=Path.Combine(folder,"complete");
         var table=Path.Combine(folder,Day.ToString("yyyyMMdd")+".tsv");
         var teams=Path.Combine(folder,"teams.tsv");
-        if (Pending || process.ExitCode!=0 || !Regular(complete) || new FileInfo(complete).Length!=128 ||
+        if (Pending)throw new InvalidDataException("Review is still running");
+        if (process.ExitCode!=0) {
+            var message=readerError.GetAwaiter().GetResult().Trim();
+            if (message.Length>240)message=message[..240];
+            throw new InvalidDataException($"Reader exited with code {process.ExitCode}. {message}");
+        }
+        if (!Regular(complete) || new FileInfo(complete).Length!=128 ||
             !Regular(teams) || new FileInfo(teams).Length>60000 ||
             !Regular(table) || new FileInfo(table).Length>6000000 || Digest(table)+Digest(teams)!=File.ReadAllText(complete) ||
             !Regular(Source) || !Regular(backup) || Digest(Source)!=Hash || Digest(backup)!=Hash)

@@ -68,14 +68,21 @@ class YouthMembership(unittest.TestCase):
 
     @patch('youth_snapshot.calendar', return_value={12: 'U18C'})
     def test_academy_u22_and_inactive_u20(self, _):
-        result, mapping = families(None, 2031, [], self.sides, self.clubs, {})
+        empty = NS(competitions=lambda: [], fixtures=lambda: [])
+        result, mapping = families(empty, 2031, [], self.sides, self.clubs, {})
         self.assertEqual(result[0][:5], [ACADEMY, 12, 13, 0, 0])
+        self.assertEqual(result[0][-1], 0)
         self.assertEqual(mapping[12], (ACADEMY, 12))
+        active = NS(competitions=lambda: [NS(id=55, database_id=43032015)],
+                    fixtures=lambda: [NS(competition_id=55, season_start_year=2031, date=True,
+                                         home_team_id=ACADEMY, away_team_id=55)])
+        self.assertEqual(families(active, 2031, [], self.sides, self.clubs, {})[0][0][-1], 1)
+        self.assertEqual(families(active, 2032, [], self.sides, self.clubs, {})[0][0][-1], 0)
         with self.assertRaises(ValueError):
-            families(None, 2031, [['C', 9, 555, 555]], self.sides, self.clubs, {})
+            families(empty, 2031, [['C', 9, 555, 555]], self.sides, self.clubs, {})
         self.clubs[13].parent_club_uid = 10
         with self.assertRaises(ValueError):
-            families(None, 2031, [], self.sides, self.clubs, {})
+            families(empty, 2031, [], self.sides, self.clubs, {})
 
     @patch('youth_snapshot.calendar', return_value={12: 'U18C'})
     def test_unknown_loan_and_duplicate_cannot_be_moved(self, _):
@@ -84,7 +91,8 @@ class YouthMembership(unittest.TestCase):
                       contract=NS(club_uid=ACADEMY, start=None, end=None, on_loan=False,
                                   loan_parent_club_uid=None),
                       on_loan=loan, loan_parent_club_uid=None, positions=NS(gk=20))
-        game = NS(players=lambda: [player(None), player(4), player(4), player(5, True)])
+        game = NS(players=lambda: [player(None), player(4), player(4), player(5, True)],
+                  competitions=lambda: [], fixtures=lambda: [])
         _, people = snapshot(game, 2031, [], self.sides, self.clubs, {}, lambda uid: uid)
         self.assertEqual([x[2] for x in people], [0, 0, 0, 5])
         self.assertTrue(all(x[-1] == 0 and x[-2] == 20 for x in people))

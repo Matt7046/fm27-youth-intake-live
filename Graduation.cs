@@ -57,6 +57,9 @@ internal static class IntakeRouting {
     internal static bool IsDue(DateTime day, int attemptedYear) =>
         day.Year!=attemptedYear && IsRunDate(day);
 
+    internal static bool CanRecheck(DateTime day) => day.Year>=2027 &&
+        (day.Month is 8 or 9 || day.Month==7 && day.Day>=ScheduledDay);
+
     internal static bool VerifiedCohort(Registration[] players) =>
         players.Length>=5 && players.Select(player=>player.Start).Distinct().Count()==1;
 
@@ -64,6 +67,11 @@ internal static class IntakeRouting {
         player.Attached && player.Parent==club.Parent &&
         (player.Current==club.U18 || player.Current==club.U20 ||
          (club.U23>0 && player.Current==club.U23 && player.Unique>previousHighest));
+
+    internal static bool SameIntakeAfterSenior(Academy club,Registration senior,Registration current) =>
+        senior.Attached && senior.Current==club.Parent && senior.Unique>0 &&
+        (current with {Current=senior.Current, Person=senior.Person}) == senior &&
+        VerifiedYouthSource(club,current,senior.Unique-1);
 }
 
 internal enum CheckMove { Ready, Arrived, Conflict }
@@ -139,15 +147,23 @@ internal static class Graduation {
     }
 
     internal static Promotion[] PlanSeasonRollover(DateTime day,IEnumerable<Registration> list) {
+        return PlanSeasonRollover(day,list,Academy.All.ToDictionary(a=>a.Parent),false);
+    }
+
+    internal static Promotion[] PlanCalendarPrimavera(DateTime day,IEnumerable<Registration> list,
+        IReadOnlyDictionary<int,Academy> teams) => PlanSeasonRollover(day,list,teams,true);
+
+    private static Promotion[] PlanSeasonRollover(DateTime day,IEnumerable<Registration> list,
+        IReadOnlyDictionary<int,Academy> teams,bool primaveraOnly) {
         var candidates=list.ToArray();
         var index=candidates.CountByKey(r=>r.Person);
         var ids=candidates.CountByKey(r=>r.Unique);
-        var teams=Academy.All.ToDictionary(a=>a.Parent);
         var result=new List<Promotion>();
         foreach(var r in candidates) {
             if (r.Person<0 || r.Unique<=0 || index[r.Person]!=1 || ids[r.Unique]!=1 || !r.Attached ||
                 !teams.TryGetValue(r.Parent,out var a) || r.Start==default || r.Start>day || r.End<day ||
-                r.Birth.Year<day.Year-50 || r.Birth.Year>day.Year-13) continue;
+                r.Birth.Year<day.Year-50 || r.Birth.Year>day.Year-13 ||
+                primaveraOnly && (a.U20<=0 || r.Current!=a.U20 || r.End==day)) continue;
             int dest=SeasonRolloverTarget(a,day,r.Birth,r.Current);
             if (dest!=0) result.Add(new Promotion(r,dest));
         }

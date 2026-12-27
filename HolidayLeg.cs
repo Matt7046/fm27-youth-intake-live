@@ -72,6 +72,16 @@ internal sealed record HolidayLeg(DateTime Started, DateTime Until, int Actor, i
     internal bool ConfirmedStop(DateTime day,DateTime notified,bool verifiedWhileAway,DateTime current) =>
         day==Stop && (notified==Stop || (notified==default && verifiedWhileAway && current==Stop));
 
+    internal bool ConfirmsUnemployment(SaveSummary saved,string identity,string career,DateTime observed,
+        DateTime day,Job job,bool known,int? team) =>
+        Task==HolidayTask.IntakeRouting && Club is >0 && observed>=Started && day<=Until &&
+        identity==career && saved.Unemployed && observed<=saved.Date && saved.Date<=day &&
+        ManagerCheck.Matches(saved,job==Job.Club?Job.Unknown:job,known,team);
+
+    internal bool ProtectFormerEmployer(DateTime day,Job job,bool known,int? team) =>
+        Task==HolidayTask.IntakeRouting && Club is >0 && day>=Stop && day<=Until &&
+        known && job!=Job.Country && team is null or <0;
+
     internal bool CanRequestReviewReturn(DateTime day, int? actor, int? session, int? club, DateTime currentReturn) =>
         !finished && Task==HolidayTask.RestoreOrder && day>Started && day<Stop &&
         actor==Actor && session==Session && club==Club && currentReturn==Stop;

@@ -7,6 +7,12 @@ internal static class ReloadChecks {
         expect(ReloadCheck.ForLoad(true,true)==null,"Disabled plugin has no activation message");
         string temp=Directory.CreateTempSubdirectory("YIL-initial-").FullName;
         try {
+            var resigned=new SaveSummary(new DateTime(2026,7,27),-1);
+            expect(FirstSave.MatchesJob(resigned,Job.Club,true,null,true),"first save after resignation with stale club event");
+            expect(!FirstSave.MatchesJob(resigned,Job.Club,true,null,false),"no stale job fallback without both blank fields");
+            expect(!FirstSave.MatchesJob(resigned,Job.Club,false,null,true),"unknown live team cannot activate");
+            expect(!FirstSave.MatchesJob(resigned,Job.Club,true,102,true),"live team contradicts resignation");
+            expect(!FirstSave.MatchesJob(resigned,Job.Country,true,null,true),"national job cannot activate as unemployed");
             FirstSave? Candidate(params string[] args)=>FirstSave.Resolve(temp,args);
             var file=Candidate("L'anno 1 & 2.fm")!;
             expect(FirstSave.FromTitle(temp,"L'anno 1 & 2","","")==file,"First save uses the title before FM creates the file");

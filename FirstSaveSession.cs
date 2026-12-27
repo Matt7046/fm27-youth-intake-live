@@ -108,6 +108,15 @@ public sealed partial class Plugin {
     bool ValidSource()=>!blocked && !previouslyLoaded && !career && approved=="" && pending=="" &&
         !File.Exists(StopFile) && Idle() && control!.m_gameManagersOnClient.Value==1 &&
         managerKnown && tabs!=null && !tabs.m_hasNoCurrentManager && job!=Job.Country;
+    bool VerifySetupJob(SaveSummary saved) {
+        ReadJob();
+        var unknownState=default(HumanJobState);
+        var actual=tabs!.m_currentHumanJobState;
+        var applied=tabs.m_appliedHumanJobState;
+        bool blankLiveJob=actual.HasValue && actual.Value==unknownState &&
+            applied.HasValue && applied.Value==unknownState;
+        return FirstSave.MatchesJob(saved,job,managerKnown,selected,blankLiveJob);
+    }
     void InitialSaveFrame() {
         if(offer is not {} s)return;
         var now=Environment.TickCount64;
@@ -142,8 +151,7 @@ public sealed partial class Plugin {
             if(now-s.Stable<1600 || written<s.Began.AddSeconds(-2))return;
             SaveSummary saved;
             try {saved=SaveSummary.Load(file.Source);}catch(IOException){return;}
-            ReadJob();
-            if((day!=default && day!=saved.Date) || !JuneReview.VerifiedJob(saved,job,managerKnown,selected) ||
+            if((day!=default && day!=saved.Date) || !VerifySetupJob(saved) ||
                 !ReviewRun.Trusted(SetupScript,SetupHash)) {
                 Log.LogInfo($"SETUP skipped. Day={day:yyyy-MM-dd} save={saved.Date:yyyy-MM-dd} job={job} script={ReviewRun.Trusted(SetupScript,SetupHash)}.");
                 offer=null;return;
@@ -171,7 +179,7 @@ public sealed partial class Plugin {
         }
         bool SameGame()=>ValidSource() && s.Actor==liveHuman && s.Session==sessionId &&
             s.Team==selected && (day==default || day==s.Summary!.Date) &&
-            JuneReview.VerifiedJob(s.Summary!,job,managerKnown,selected);
+            VerifySetupJob(s.Summary!);
         if(!SameGame() || !file.Unused(CareersFile) || !ReviewRun.Regular(file.Source) ||
            s.Written!=File.GetLastWriteTimeUtc(file.Source) || ReviewRun.Digest(file.Source)!=s.Digest)
             throw new InvalidDataException("Save or session changed");

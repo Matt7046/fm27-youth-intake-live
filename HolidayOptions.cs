@@ -20,12 +20,12 @@ public sealed partial class Plugin {
     Bindings.ValueChangedCallback? readTrip;
     Bindings? tripBindings;
     readonly Dictionary<string,Key> tripNodes=new();
-    HolidayLeg? split,nextLeg;
+    HolidayLeg? split,nextLeg,unemploymentLeg;
     DateTime intakeVerified;
     int[] originalSettings=Array.Empty<int>();
-    DateTime acceptedReturn;
+    DateTime acceptedReturn, unemploymentObserved, unemploymentSaveScanned;
     bool restarting,confirmedAway;
-    long backSince,stepAt;
+    long backSince,stepAt,unemploymentPoll;
     int step;
     bool awaitingStart;
     DateTime observedDate;
@@ -152,6 +152,7 @@ public sealed partial class Plugin {
         if(split!=null) Log.LogInfo($"TRIP cancel {reason}");
         processingReturnRequested=default; processingReviewReturn=false;
         awaitingStart=confirmedAway=false; observedDate=default; changedAt=0;
+        ClearHolidayUnemployment();
         split=nextLeg=null; step=0; backSince=stepAt=0; acceptedReturn=default;
         originalSettings=Array.Empty<int>();
     }
@@ -236,11 +237,84 @@ public sealed partial class Plugin {
             keys?.anyKey.wasPressedThisFrame==true;
     }
 
+    void ClearHolidayUnemployment() {
+        unemploymentLeg=null;
+        unemploymentObserved=unemploymentSaveScanned=default;
+        unemploymentPoll=0;
+    }
+
+    // A missing managed team can arrive before the first normal autosave.
+    // Keep the itinerary of the same human only when job hunting was off.
+    bool TrackHolidayUnemployment(HolidayLeg current) {
+        if(!SingleIntakeTrial || current.Task!=HolidayTask.IntakeRouting || !confirmedAway ||
+            current.Club is not >0 || selected is >0 || job==Job.Country ||
+            originalSettings.Length!=preferences.Length || originalSettings[0]!=0 ||
+            initial is not {Club:>0} || !juneSession ||
+            (day<current.Stop && (trip==null || Idle()))) return false;
+        if(unemploymentLeg==null) {
+            unemploymentLeg=current;
+            unemploymentObserved=day;
+            Log.LogInfo($"TRIP manager left club on {day:yyyy-MM-dd}; awaiting an ordinary FM save.");
+        }
+        if(current.ProtectFormerEmployer(day,job,managerKnown,selected) && CareerContext()) {
+            split=current with {Club=selected};
+            Log.LogInfo("TRIP reached the intake stop before an ordinary save; the former club stays protected.");
+        } else if(day==current.Stop) {
+            long now=Environment.TickCount64;
+            if(backSince==0)backSince=now;
+            if(now-backSince>100000)return false;
+        }
+        return true;
+    }
+
+    int? FormerHolidayTeam(DateTime date) => unemploymentLeg is {} previous &&
+        previous.ProtectFormerEmployer(date,job,managerKnown,selected) &&
+        previous.Actor==liveHuman && previous.Session==sessionId ? previous.Club : null;
+
+    void ObserveHolidayUnemployment() {
+        if(unemploymentLeg is not {} current)return;
+        if(day>current.Until || current.Actor!=liveHuman || current.Session!=sessionId ||
+            selected is >0 || job==Job.Country) {
+            ClearHolidayUnemployment();
+            return;
+        }
+        const Flags busy=Flags.Saving|Flags.Match|Flags.MatchLoading|Flags.AddingHumanManager|Flags.NeedHumanManager;
+        long now=Environment.TickCount64;
+        if(initial is not {Club:>0} loaded || !juneSession || !CareerContext() ||
+            control!.IsLoading || (control.m_gameStateFlags & busy)!=0 || now<unemploymentPoll)return;
+        unemploymentPoll=now+1000;
+        string path=Path.Combine(Games,approved);
+        if(!ReviewRun.Regular(path))return;
+        var written=File.GetLastWriteTimeUtc(path);
+        if(written<=juneSnapshotWritten || written==unemploymentSaveScanned)return;
+        try {
+            var saved=SaveSummary.Load(path,out var identity);
+            if(File.GetLastWriteTimeUtc(path)!=written)return;
+            unemploymentSaveScanned=written;
+            if(!current.ConfirmsUnemployment(saved,identity,juneId,unemploymentObserved,day,job,managerKnown,selected))return;
+        } catch(IOException) {return;}
+          catch(InvalidDataException) {return;}
+        // Keep the original load date for receipt replay and renew only the verified employer.
+        initial=loaded with {Club=-1};
+        job=Job.Unemployed;
+        if(trip is {} away)trip=away with {Club=selected};
+        if(split is {} next)split=next with {Club=selected};
+        ClearHolidayUnemployment();
+        Log.LogInfo($"TRIP confirmed unemployment from a normal save; destination {current.Until:yyyy-MM-dd} retained.");
+    }
+
     void ContinueBreak() {
         if(split is not {} s || restarting || control==null) return;
-        if (s.Actor!=liveHuman || s.Session!=sessionId || s.Club!=selected || day>s.Stop || day<s.Started ||
+        if (s.Actor!=liveHuman || s.Session!=sessionId || day>s.Stop || day<s.Started ||
             control.IsLoading || control.m_gameManagersOnClient.Value!=1 || File.Exists(StopFile)) {
             CancelBreak("context or date changed");return;
+        }
+        if(Cycle.JulyTrial && s.UserTookOver(day,day==s.Stop && StopInput())) {
+            CancelBreak("user input at scheduled return");return;
+        }
+        if(s.Club!=selected) {
+            if(!TrackHolidayUnemployment(s))CancelBreak("manager club changed");
+            return;
         }
         var now=Environment.TickCount64;
         if(awaitingStart) {
@@ -252,9 +326,6 @@ public sealed partial class Plugin {
                 ValueOf("CanConfirm")!=1 || !SamePreferences()) {CancelBreak("first leg options changed");return;}
             Depart(s,false);
             return;
-        }
-        if(Cycle.JulyTrial && s.UserTookOver(day,day==s.Stop && StopInput())) {
-            CancelBreak("user input at scheduled return");return;
         }
         if(!Idle()) {
             // When the loaded save already holds exactly this return date, FM

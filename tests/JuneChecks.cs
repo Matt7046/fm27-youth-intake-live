@@ -44,8 +44,19 @@ static class JuneChecks {
             File.WriteAllText(early,$"20320603\t{new string('A',64)}\t1\t-1\n222\t8\t1135\t1135\t120\t20330630\nEND\t1\n");
             ok(JuneReview.AlreadySent(receipts.FullName,new(2032,11,30)).SetEquals(new[]{222}),"no duplicate request");
             ok(JuneReview.Completed(receipts.FullName,new(2032,6,10)),"early receipt");
+            var replayDay=new DateTime(2032,6,3);
+            ok(JuneReview.ReplayPlayers(receipts.FullName,replayDay,new string('A',64),-1)
+                ?.SetEquals(new[]{222})==true,"exact pre-dispatch save recovers its queued player");
+            ok(JuneReview.ReplayPlayers(receipts.FullName,replayDay,new string('B',64),-1)==null,
+                "later save does not replay");
+            ok(JuneReview.ReplayPlayers(receipts.FullName,replayDay,new string('A',64),1135)==null,
+                "protected club change does not replay");
+            ok(JuneReview.ReplayPlayers(receipts.FullName,replayDay.AddDays(1),new string('A',64),-1)==null,
+                "later date does not replay");
             ok(!JuneReview.Completed(receipts.FullName,day),"still check missing records");
             File.WriteAllText(early,"truncated");
+            ok(JuneReview.ReplayPlayers(receipts.FullName,replayDay,new string('A',64),-1)==null,
+                "incomplete dispatch is not replayed");
             bool stopped=false;
             try {JuneReview.AlreadySent(receipts.FullName,day);}catch(InvalidDataException){stopped=true;}
             ok(stopped,"do not repeat broken receipt");
@@ -94,7 +105,7 @@ static class JuneChecks {
         ok(Replay(registrations,changed,registrations,registrations).Length==3 && comparisons==2,
             "never re-add a player after transient change");
         var outsider=registrations.Append(reg with{Unique=1000000,Person=9000}).ToArray();
-        ok(Replay(registrations,outsider,outsider).Length==4 && comparisons==1,"irrelevant transfer can settle");
+        ok(Replay(registrations,outsider).Length==4 && comparisons==0,"unrelated registration cannot delay a verified batch");
         var blocked=false;
         try { Replay(registrations,changed,registrations,changed); }
         catch(InvalidDataException ex){blocked=ex.Message.Contains("stabilise");}

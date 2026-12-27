@@ -17,6 +17,24 @@ internal static class JuneReview {
     internal static string Receipt(string folder,DateTime day)=>Path.Combine(folder,Marker(day).ToString("yyyyMMdd",System.Globalization.CultureInfo.InvariantCulture)+".attempted");
     internal static bool Completed(string folder,DateTime day) =>
         File.Exists(Receipt(folder,day)) || (Early(day) && File.Exists(Receipt(folder,new(day.Year,6,30))));
+    internal static HashSet<int>? ReplayPlayers(string folder,DateTime day,string digest,int? protectedClub) {
+        var path=Receipt(folder,day);
+        if (!File.Exists(path))return null;
+        var lines=File.ReadAllLines(path);
+        var head=lines.FirstOrDefault()?.Split('\t');
+        if (head?.Length!=4 || head[0]!=$"{day:yyyyMMdd}" || head[1]!=digest ||
+            !int.TryParse(head[3],out int protect) || protect is 0 or <-1 ||
+            protectedClub.HasValue && protect!=protectedClub.Value ||
+            !int.TryParse(head[2],out int count) || count is <1 or >4000 ||
+            lines.Length!=count+2 || lines[^1]!=$"END\t{count}")return null;
+        var ids=new HashSet<int>();
+        foreach(var line in lines.Skip(1).Take(count)) {
+            var fields=line.Split('\t');
+            if (fields.Length!=6 || !int.TryParse(fields[0],out int id) || id<=0 || !ids.Add(id))
+                return null;
+        }
+        return ids;
+    }
     internal static HashSet<int> AlreadySent(string folder,DateTime day) {
         var ids=new HashSet<int>();
         if (Early(day))return ids;
@@ -117,11 +135,18 @@ internal static class JuneReview {
             CheckContext();
             var after=read();
             CheckContext();
-            if (HolidayStart.SameRoster(before,after))
-                return common==null ? batch : batch.Where(x=>common.Contains((x.Player.Id,x.Person))).ToArray();
-            // A transfer, renewed contract or missing keeper must not create
-            // a new candidate just because we repeated the live comparison.
-            var known=batch.Select(x=>(x.Player.Id,x.Person));
+            // Each plan revalidates the candidate's live contract, unique
+            // person reference and, for keepers, all three players retained.
+            // Unrelated changes elsewhere in the division cannot block it.
+            var verified=plan(after);
+            CheckContext();
+            var known=batch.Select(x=>(x.Player.Id,x.Person)).ToHashSet();
+            if (before.Length>0 && after.Length>0 &&
+                known.SetEquals(verified.Select(x=>(x.Player.Id,x.Person))))
+                return common==null ? verified :
+                    verified.Where(x=>common.Contains((x.Player.Id,x.Person))).ToArray();
+            // A changed eligibility check must never add a candidate
+            // to a batch that was already being validated.
             if (common==null)common=known.ToHashSet();
             else common.IntersectWith(known);
             changed(attempt);

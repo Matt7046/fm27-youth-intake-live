@@ -25,7 +25,7 @@ internal sealed record SpringDay(IntakeRatings Data, Dictionary<int,Registration
     internal static bool ValidJulyBasis(DateTime saved, DateTime today) =>
         Cycle.JulyTrial && (today.Month==7 || IntakeRouting.IsRunDate(today)) &&
         saved.Year==today.Year && saved<=today &&
-        saved>=new DateTime(today.Year,4,1) && saved<=new DateTime(today.Year,7,IntakeRouting.ScheduledDay);
+        saved>=new DateTime(today.Year,4,1);
     internal bool NeedsVisit(int parent) {
         if(parent==YouthBalance.SanMarinoAcademy || !Teams.TryGetValue(parent,out var members) ||
            members.Length==0 || !Facts.Snapshot.Families.ContainsKey(parent))return false;

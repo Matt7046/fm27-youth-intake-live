@@ -5,15 +5,25 @@ public sealed partial class Plugin
     private int singleIntakeAttemptYear;
     private DateTime singleIntakeComplete;
     private string? singleIntakeLastWaiting;
+    private Registration[] deferredSeniorIntake=Array.Empty<Registration>();
+    private int deferredIntakeYear;
+    private DateTime lastDeferredIntakeCheck;
+    private long nextSingleIntakePlan;
 
     private bool SingleIntakeTrial => julyAcademyCalendar;
 
-    private int? IntakeProtectedClub(Dictionary<int,ClubLists.School> schools) =>
-        initial is {} loaded && season.Career?.Matches(loaded,selected)==true
-            ? JuneReview.Protected(selected,loaded.Unemployed,schools,loaded.Club) : null;
+    private int? IntakeProtectedClub(Dictionary<int,ClubLists.School> schools)
+    {
+        if (initial is not {} loaded || season.Career is not {} mapping) return null;
+        if (mapping.Matches(loaded,selected))
+            return JuneReview.Protected(selected,loaded.Unemployed,schools,loaded.Club);
+        var former = FormerHolidayTeam(day);
+        return former.HasValue && mapping.Matches(loaded,former)
+            ? JuneReview.Protected(former,false,schools,loaded.Club) : null;
+    }
 
     private bool SingleIntakeSafe(DateTime expected) =>
-        SingleIntakeTrial && career && !blocked && !managerChanged && !checkRecovery &&
+        SingleIntakeTrial && juneSession && career && !blocked && !managerChanged && !checkRecovery &&
         CareerContext() && !File.Exists(StopFile) && day == expected && Idle();
 
     private void ClearSingleIntake()
@@ -21,6 +31,10 @@ public sealed partial class Plugin
         singleIntakeAttemptYear = 0;
         singleIntakeComplete = default;
         singleIntakeLastWaiting = null;
+        deferredSeniorIntake=Array.Empty<Registration>();
+        deferredIntakeYear=0;
+        lastDeferredIntakeCheck=default;
+        nextSingleIntakePlan=0;
         ClearSingleKeeperReference();
     }
 
@@ -47,10 +61,16 @@ public sealed partial class Plugin
 
     private void SingleIntakeTick()
     {
-        if (!IntakeRouting.IsDue(day, singleIntakeAttemptYear) ||
+        if (!IntakeRouting.CanRecheck(day) ||
             !SingleIntakeSafe(day) || db is not { } reader || cachedSchools is not { } schools)
             return;
         var date = day;
+        if (!IntakeRouting.IsDue(date,singleIntakeAttemptYear)) {
+            LoadDeferredIntake(date);
+            if (deferredSeniorIntake.Length>0)
+                RecheckSeniorIntake(date,reader,schools);
+            return;
+        }
         if (singleKeeperReference?.Day.Year != date.Year || singleKeeperSchools == null || singleKeeperReference.Known.Count==0) {
             WaitSingleIntake(date,"verified pre-intake goalkeeper reference missing");
             return;
@@ -59,6 +79,9 @@ public sealed partial class Plugin
             WaitSingleIntake(date,"reading the current U18 season calendar");
             return;
         }
+        var now=Environment.TickCount64;
+        if (now<nextSingleIntakePlan)return;
+        nextSingleIntakePlan=now+1200;
 
         var reference = singleKeeperReference.Known;
         int previousHighest = reference.Max();
@@ -70,6 +93,10 @@ public sealed partial class Plugin
         var families = Family.All.Where(family => family.Parent!=protect)
             .Select(family => schools[family.Parent]).ToDictionary(school => school.A.Parent);
         var before = schools.Values.SelectMany(reader.Members).OrderBy(row => row.Person).ToArray();
+        // Validate the persisted calendar and its PA calibration before any
+        // moves. The keeper check performs a fresh read after the transaction.
+        reader.ObserveSpring(date,singleKeeperSeasonCalendar??singleKeeperCalendar!,singleKeeperSchools,
+            reference,verifiedJulyCalendar:true);
         var cohort = before.Where(row => families.ContainsKey(row.Parent) &&
             !reference.Contains(row.Unique) && row.Unique > 0 &&
             row.Start >= new DateTime(date.Year, 7, 15) && row.Start <= new DateTime(date.Year, 7, 17) &&
@@ -86,33 +113,38 @@ public sealed partial class Plugin
         // verified moves for other players and finish the holiday checkpoint.
         var groups = cohort.ToLookup(row=>row.Parent);
         var verified = new List<Registration>();
+        var deferredSenior = new List<Registration>();
         var cohortCounts = new List<string>();
         foreach (var school in families.Values)
         {
             var club=school.A;
             var players=groups[club.Parent].ToArray();
             var target=reader.MissingYouthTarget(school,club.U18);
-            if (!IntakeRouting.VerifiedCohort(players) || target!="")
+            if (!IntakeRouting.VerifiedCohort(players))
             {
                 Warn($"INTAKE routing deferred date={date:yyyy-MM-dd} club={club.Name} " +
-                    $"parent={club.Parent} count={players.Length} reason={(target==""?"unverified-cohort":target)}.");
+                    $"parent={club.Parent} count={players.Length} reason=unverified-cohort.");
                 continue;
             }
             int skipped=0, senior=0;
             foreach (var row in players)
             {
-                if (!IntakeRouting.VerifiedYouthSource(club,row,previousHighest) ||
+                if (target!="" || !IntakeRouting.VerifiedYouthSource(club,row,previousHighest) ||
                     row.Current!=club.U18 && reader.MissingYouthAssignment(school,row)!="")
                 {
                     skipped++;
-                    if(row.Current==club.Parent)senior++;
+                    if(row.Current==club.Parent) {
+                        senior++;
+                        if(row.Attached && row.Unique>previousHighest)deferredSenior.Add(row);
+                    }
                     continue;
                 }
                 verified.Add(row);
             }
             if(skipped>0)
                 Warn($"INTAKE routing deferred date={date:yyyy-MM-dd} club={club.Name} " +
-                    $"parent={club.Parent} count={skipped} senior={senior} reason=unverified-youth-assignment.");
+                    $"parent={club.Parent} count={skipped} senior={senior} " +
+                    $"reason={(target==""?"unverified-youth-assignment":target)}.");
             cohortCounts.Add($"{club.Name}={players.Length-skipped}/{players.Length}");
         }
 
@@ -153,11 +185,151 @@ public sealed partial class Plugin
                             $"from={move.Player.Current} to={move.Destination}.");
             int converted = ReviewSingleKeeperCoverage(date,reader);
             singleIntakeComplete = date;
-            ShowSingleIntakeNotice(date, completed.Count-intakeDone.Length, intakeDone.Length, converted);
+            deferredSeniorIntake=deferredSenior.ToArray();
+            StoreDeferredIntake(date);
+            ReviewCalendarPrimavera(date,reader,schools,protect);
+            FillShortUnder18(date,reader,protect);
+            if (initial?.Date!=date || completed.Count>0 || converted>0)
+                ShowSingleIntakeNotice(date, completed.Count-intakeDone.Length, intakeDone.Length, converted);
         }
         catch (InvalidOperationException error)
         {
             Warn("INTAKE combined stopped. " + error.Message);
         }
+    }
+
+    private void FillShortUnder18(DateTime date,ClubLists reader,int protect) {
+        if (singleKeeperSeasonCalendar is not {} calendar || singleKeeperSchools==null ||
+            singleKeeperReference==null)return;
+        var fresh=reader.ObserveSpring(date,calendar,singleKeeperSchools,singleKeeperReference.Known,
+            verifiedJulyCalendar:true);
+        var byClub=fresh.Facts.Snapshot.Players.ToLookup(p=>p.Parent);
+        var schools=singleKeeperSchools.Where(p=>!JuneReview.InScope(p.Value.A,protect) &&
+            calendar.Snapshot.Families.ContainsKey(p.Key))
+            .ToDictionary(p=>p.Key,p=>p.Value);
+        var moves=new List<Promotion>();
+        var cutoff=Graduation.AllieviFrom(date.Year);
+        foreach (var (parent,school) in schools) {
+            var club=school.A;
+            var family=calendar.Snapshot.Families[parent];
+            bool academy=club.Parent==YouthBalance.SanMarinoAcademy && family.SammarineseCalendar;
+            var current=byClub[parent].ToArray();
+            if (current.Count(p=>p.Current==club.U18 && p.Birth>=cutoff && p.Available(date))>=11 ||
+                reader.MissingYouthTarget(school,club.U18)!="")continue;
+            var verified=new Dictionary<int,Registration>();
+            foreach (var row in fresh.Teams[parent].Where(r=>(r.Current==club.U20 || academy && r.Current==club.Parent) && r.Attached &&
+                r.Birth>=cutoff && r.End>date)) {
+                string issue=reader.MissingYouthAssignment(school,row);
+                if (issue=="") verified.Add(row.Unique,row);
+                else if (academy && row.Current==club.Parent)
+                    Log.LogInfo($"INTAKE Academy senior candidate held uid={row.Unique} reason={issue}.");
+            }
+            moves.AddRange(YouthBalance.FillFromOlderSquads(family,current,date,
+                verified.Keys.ToHashSet()).Select(p=>new Promotion(verified[p.Id],club.U18)));
+        }
+        if (moves.Count==0)return;
+        var before=schools.Keys.SelectMany(parent=>fresh.Teams[parent]).OrderBy(row=>row.Person).ToArray();
+        ClubLists.FitYouth(moves,
+            batch=>reader.ApplyVerifiedRoster(schools,batch,()=>SingleIntakeSafe(date),
+                true,before,followUp:true),
+            (parent,reason)=>Warn($"INTAKE U18 balance held date={date:yyyy-MM-dd} parent={parent}. {reason}"));
+        foreach (var move in moves)
+            Log.LogInfo($"INTAKE U18 balance date={date:yyyy-MM-dd} parent={move.Player.Parent} " +
+                        $"uid={move.Player.Unique} to={move.Destination}. Contract unchanged.");
+    }
+
+    private void ReviewCalendarPrimavera(DateTime date,ClubLists reader,
+        Dictionary<int,ClubLists.School> standard,int protect) {
+        if (singleKeeperSeasonCalendar is not {} calendar || singleKeeperSchools==null)return;
+        var schools=singleKeeperSchools.Where(p=>!standard.ContainsKey(p.Key) &&
+            calendar.Snapshot.Families[p.Key].Primavera &&
+            p.Key!=YouthBalance.SanMarinoAcademy && !JuneReview.InScope(p.Value.A,protect))
+            .ToDictionary(p=>p.Key,p=>p.Value);
+        var before=schools.Values.SelectMany(reader.Members).OrderBy(row=>row.Person).ToArray();
+        var academies=schools.ToDictionary(p=>p.Key,p=>p.Value.A);
+        var planned=Graduation.PlanCalendarPrimavera(date,before,academies);
+        var moves=new List<Promotion>();
+        foreach (var group in planned.GroupBy(move=>move.Player.Parent)) {
+            var school=schools[group.Key];
+            int held=0;
+            foreach (var move in group) {
+                if (reader.MissingYouthTarget(school,move.Destination)=="" &&
+                    reader.MissingYouthAssignment(school,move.Player)=="")moves.Add(move);
+                else held++;
+            }
+            Log.LogInfo($"INTAKE Primavera over-age date={date:yyyy-MM-dd} parent={group.Key} " +
+                        $"eligible={group.Count()-held} held={held}.");
+        }
+        ClubLists.FitYouth(moves,
+            batch=>reader.ApplyVerifiedRoster(schools,batch,()=>SingleIntakeSafe(date),
+                true,before,false,allowOtherYouthBuffers:true),
+            (parent,reason)=>Warn($"INTAKE Primavera held date={date:yyyy-MM-dd} parent={parent}. {reason}"));
+        foreach (var move in moves)
+            Log.LogInfo($"INTAKE Primavera graduate date={date:yyyy-MM-dd} parent={move.Player.Parent} " +
+                        $"uid={move.Player.Unique} to={move.Destination}. Contract unchanged.");
+    }
+
+    private string DeferredIntakePath(int year)=>Path.Combine(juneFolder,$"july-deferred-{year}.json");
+
+    private void StoreDeferredIntake(DateTime date) {
+        deferredIntakeYear=date.Year;
+        try {
+            new DeferredIntake(juneId,initial!.Club,date,deferredSeniorIntake).Write(DeferredIntakePath(date.Year));
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+            Warn("INTAKE deferred registrations could not be saved: "+error.Message);
+        }
+    }
+
+    private void LoadDeferredIntake(DateTime date) {
+        if (deferredIntakeYear==date.Year)return;
+        deferredIntakeYear=date.Year;
+        deferredSeniorIntake=Array.Empty<Registration>();
+        try {
+            var saved=DeferredIntake.Read(DeferredIntakePath(date.Year));
+            if (saved?.Matches(juneId,initial!.Club,initial.Date,date)==true) {
+                deferredSeniorIntake=saved.Players;
+                Log.LogInfo($"INTAKE deferred registrations restored date={date:yyyy-MM-dd} count={saved.Players.Length}.");
+            }
+        } catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException or
+            System.Text.Json.JsonException) {
+            Warn("INTAKE deferred registrations could not be restored: "+error.Message);
+        }
+    }
+
+    private void RecheckSeniorIntake(DateTime date,ClubLists reader,Dictionary<int,ClubLists.School> schools) {
+        if (lastDeferredIntakeCheck==date || IntakeProtectedClub(schools) is not {} protect)return;
+        lastDeferredIntakeCheck=date;
+
+        var parents=deferredSeniorIntake.Select(row=>row.Parent).ToHashSet();
+        var eligibleSchools=schools.Values.Where(s=>parents.Contains(s.A.Parent) && !JuneReview.InScope(s.A,protect))
+            .ToDictionary(s=>s.A.Parent);
+        var before=eligibleSchools.Values.SelectMany(reader.Members).OrderBy(row=>row.Person).ToArray();
+        var live=before.ToLookup(row=>row.Unique);
+        var finished=new HashSet<int>();
+        var moves=new List<Promotion>();
+        foreach (var original in deferredSeniorIntake) {
+            if (!eligibleSchools.TryGetValue(original.Parent,out var school))continue;
+            var matches=live[original.Unique].Take(2).ToArray();
+            if (matches is not [var current] || current.End<=date ||
+                !IntakeRouting.SameIntakeAfterSenior(school.A,original,current))
+                continue;
+            if (current.Current==school.A.U18) {
+                finished.Add(current.Unique);
+                continue;
+            }
+            if (reader.MissingYouthTarget(school,school.A.U18)=="" && reader.MissingYouthAssignment(school,current)=="") {
+                moves.Add(new(current,school.A.U18));
+            }
+        }
+        ClubLists.FitYouth(moves,
+            batch=>reader.ApplyVerifiedRoster(eligibleSchools,batch,()=>SingleIntakeSafe(date),
+                true,before,false,allowOtherYouthBuffers:true),
+            (parent,reason)=>Warn($"INTAKE late youth held date={date:yyyy-MM-dd} parent={parent}. {reason}"));
+        foreach (var move in moves) {
+            finished.Add(move.Player.Unique);
+            Log.LogInfo($"INTAKE late youth verified date={date:yyyy-MM-dd} parent={move.Player.Parent} " +
+                        $"uid={move.Player.Unique} from={move.Player.Current} to={move.Destination}.");
+        }
+        deferredSeniorIntake=deferredSeniorIntake.Where(row=>!finished.Contains(row.Unique)).ToArray();
     }
 }

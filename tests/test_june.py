@@ -5,9 +5,26 @@ from june_review import academies,evidence,report
 from june_batch import confirmed
 from league_members import first_teams
 from june_outcome import classify
+from season_reader import mature_player_distribution
 from types import SimpleNamespace
 DAY=dt.date(2032,6,30)
 class SeasonTests(unittest.TestCase):
+    def test_long_career_goalkeeper_attribute_distribution(self):
+        share=SimpleNamespace(name='handling_above_finishing',applied=True,passed=False,
+                              observed=0.3042,maximum=0.30)
+        layout=SimpleNamespace(name='outfield_goalkeeper_block_low',applied=True,passed=True)
+        positions=SimpleNamespace(name='with_natural_position',applied=True,passed=True)
+        self.assertTrue(mature_player_distribution([share,layout,positions]))
+        self.assertFalse(mature_player_distribution([share,layout]))
+        layout.passed=False
+        self.assertFalse(mature_player_distribution([share,layout,positions]))
+        layout.passed=True
+        positions.applied=False
+        self.assertFalse(mature_player_distribution([share,layout,positions]))
+        positions.applied=True
+        share.observed=0.09
+        self.assertFalse(mature_player_distribution([share,layout,positions]))
+
     def test_release_reader(self):
         parent=next(iter(academies()))
         a=[2030,4,'league',0,0,0,parent]

@@ -8,6 +8,7 @@ from league_members import calendar
 C_GROUPS = {uid: ('U18C', (14, 15, 16)) for uid in
             (707429746, 104594897, 174212895, 809749822)}
 ACADEMY = 60021565
+SAMMARINESE_LEAGUE = 43032015
 
 
 def families(game, season, scope, sides, clubs, u23):
@@ -29,6 +30,11 @@ def families(game, season, scope, sides, clubs, u23):
     selected = {c.unique_id: c for c in clubs.values() if c.unique_id in youth}
     if selected.keys() != youth.keys():
         raise ValueError('Unknown parent')
+    academy_first = selected[ACADEMY].teams[0].team_id
+    domestic = {c.id for c in game.competitions() if c.database_id == SAMMARINESE_LEAGUE}
+    academy_active = len(domestic) == 1 and any(
+        f.competition_id in domestic and f.season_start_year == season and f.date
+        and academy_first in (f.home_team_id, f.away_team_id) for f in game.fixtures())
     rows, mapping = [], {}
     for parent, c in sorted(selected.items()):
         linked = {}
@@ -55,7 +61,7 @@ def families(game, season, scope, sides, clubs, u23):
             raise ValueError('Youth calendar mismatch')
         rows.append([parent, linked[18][0], linked[20][0], linked.get(23, (0, 0))[0],
                      int(parent in primavera), linked[0][1], linked[18][1],
-                     linked[20][1], linked.get(23, (0, 0))[1]])
+                     linked[20][1], linked.get(23, (0, 0))[1], int(parent == ACADEMY and academy_active)])
     return rows, mapping
 
 

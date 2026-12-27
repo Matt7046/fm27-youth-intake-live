@@ -359,6 +359,26 @@ Confirm(!IntakeRouting.VerifiedYouthSource(routingInter,routingCohort[0],1000),"
 Confirm(IntakeRouting.VerifiedYouthSource(routingInter,routingYouth with {Current=routingInter.U23},1000) &&
     !IntakeRouting.VerifiedYouthSource(routingInter,routingYouth with {Current=routingInter.U23,Unique=999},1000),
     "only a newly verified U23 player can enter the intake route");
+var seniorProspect=routingCohort[0];
+var refiledProspect=seniorProspect with {Current=routingJuventus.U20};
+Confirm(IntakeRouting.SameIntakeAfterSenior(routingJuventus,seniorProspect,refiledProspect) &&
+    IntakeRouting.SameIntakeAfterSenior(routingJuventus,seniorProspect,refiledProspect with {Person=12345}) &&
+    IntakeRouting.SameIntakeAfterSenior(routingJuventus,seniorProspect,refiledProspect with {Current=routingJuventus.U18}) &&
+    !IntakeRouting.SameIntakeAfterSenior(routingJuventus,seniorProspect,seniorProspect) &&
+    !IntakeRouting.SameIntakeAfterSenior(routingJuventus,seniorProspect,refiledProspect with {Parent=routingInter.Parent}) &&
+    !IntakeRouting.SameIntakeAfterSenior(routingJuventus,seniorProspect,refiledProspect with {End=refiledProspect.End.AddYears(1)}),
+    "late intake routing requires the same tesserato and his now-active youth assignment");
+var routingReview=new DateTime(2035,9,30);
+var routingObserved=new DateTime(2035,7,30);
+var pendingRouting=new DeferredIntake("routing-career",-1,routingObserved,routingCohort);
+Confirm(!IntakeRouting.IsRunDate(routingReview) && IntakeRouting.CanRecheck(routingReview) &&
+    !IntakeRouting.CanRecheck(routingReview.AddDays(1)),"the late review does not replay the summer update");
+Confirm(pendingRouting.Matches("routing-career",-1,routingObserved,routingReview) &&
+    !pendingRouting.Matches("routing-career",-1,routingObserved.AddDays(-1),routingReview) &&
+    !pendingRouting.Matches("another-career",-1,routingObserved,routingReview) &&
+    !pendingRouting.Matches("routing-career",1135,routingObserved,routingReview) &&
+    !(pendingRouting with {Players=routingCohort.Append(seniorProspect).ToArray()})
+        .Matches("routing-career",-1,routingObserved,routingReview),"late review requires the same career, manager and unique players");
 Confirm(!IntakeRouting.VerifiedCohort(routingCohort.Take(4).ToArray()) &&
     !IntakeRouting.VerifiedCohort(routingCohort.Append(routingCohort[0] with {Start=routingStart.AddDays(1)}).ToArray()),
     "small and mixed-date intake cohorts are deferred independently");
@@ -447,6 +467,30 @@ Confirm(!Scheduled().TryResume(july,456,8,907,1,true,true,true) &&
         !Scheduled().TryResume(july,345,9,907,1,true,true,true) &&
         !Scheduled().TryResume(july,345,8,null,1,true,true,true) &&
         !Scheduled().TryResume(july,345,8,907,2,true,true,true),"manager, session, club and network guards");
+var intakeHoliday=Scheduled() with {Task=HolidayTask.IntakeRouting};
+var unemployedSave=new SaveSummary(leave.AddDays(1),-1);
+Confirm(intakeHoliday.ConfirmsUnemployment(unemployedSave,"same","same",leave.AddDays(1),july,Job.Club,true,null),
+    "ordinary save and absent live team can supersede a stale job label on the same holiday");
+Confirm(!intakeHoliday.ConfirmsUnemployment(unemployedSave,"copy","same",leave.AddDays(1),july,Job.Club,true,null) &&
+    !intakeHoliday.ConfirmsUnemployment(unemployedSave,"same","same",leave.AddDays(1),july,Job.Country,true,null) &&
+    !intakeHoliday.ConfirmsUnemployment(unemployedSave,"same","same",leave.AddDays(1),july,Job.Club,false,null) &&
+    !intakeHoliday.ConfirmsUnemployment(unemployedSave,"same","same",leave.AddDays(1),july,Job.Club,true,881),
+    "a different career, national post, absent signal or new live club cannot renew the holiday");
+Confirm(!intakeHoliday.ConfirmsUnemployment(unemployedSave,"same","same",july,july,Job.Unknown,true,null) &&
+    !intakeHoliday.ConfirmsUnemployment(unemployedSave with {Club=1135},"same","same",leave.AddDays(1),july,Job.Unknown,true,null) &&
+    !intakeHoliday.ConfirmsUnemployment(unemployedSave with {Date=july.AddDays(1)},"same","same",leave.AddDays(1),july,Job.Unknown,true,null) &&
+    !Scheduled().ConfirmsUnemployment(unemployedSave,"same","same",leave.AddDays(1),july,Job.Unknown,true,null),
+    "only a completed current-career unemployment save from within the July routing leg can renew it");
+Confirm(intakeHoliday.ProtectFormerEmployer(july,Job.Club,true,null) &&
+    !intakeHoliday.ProtectFormerEmployer(leave,Job.Club,true,null) &&
+    !intakeHoliday.ProtectFormerEmployer(july,Job.Club,true,881) &&
+    !intakeHoliday.ProtectFormerEmployer(july,Job.Country,true,null) &&
+    !intakeHoliday.ProtectFormerEmployer(july,Job.Unknown,false,null),
+    "an observably unassigned manager can continue a July stop with the former club protected");
+Confirm(intakeHoliday.ConfirmsUnemployment(unemployedSave with {Date=july.AddDays(1)},"same","same",
+    leave.AddDays(1),july.AddDays(2),Job.Club,true,null) &&
+    !intakeHoliday.ConfirmsUnemployment(unemployedSave,"same","same",leave.AddDays(1),july.AddDays(5),Job.Club,true,null),
+    "a late ordinary autosave may confirm employment on the same holiday but cannot extend it");
 var canceledTrip=Scheduled();
 Confirm(!canceledTrip.TryResume(july,345,8,907,1,false,true,true) &&
         !canceledTrip.TryResume(july,345,8,907,1,true,true,true) &&

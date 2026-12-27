@@ -17,7 +17,7 @@ public sealed partial class Plugin {
         .Cast<System.Reflection.AssemblyMetadataAttribute>().SingleOrDefault(a=>a.Key=="YILReviewSHA256")?.Value??"";
     string juneFolder="",juneId="";
     SaveRotation? juneSlot;
-    DateTime juneLoaded;
+    DateTime juneLoaded, juneSnapshotWritten;
     bool juneHooks;
     static void JuneSaveAs(SaveGameEvent __0) {
         if(plugin is {} p && p.juneSession && __0!=null && __0.IsSaveAs) {
@@ -44,13 +44,15 @@ public sealed partial class Plugin {
                 throw new InvalidDataException("Mismatched reader. Check the installed version.");
             var file=Path.Combine(Games,loaded.FileName);
             if (SaveSummary.Load(file,out juneId)!=initial)throw new InvalidDataException("Changing save");
-            julyAcademyCalendar=DatabaseCalendar.UsesJulyIntake(ReaderPath,file);
+            var calendar=DatabaseCalendar.Identify(ReaderPath,file);
             if (SaveSummary.Load(file,out var id)!=initial || id!=juneId)
                 throw new InvalidDataException("Save changed during calendar verification");
+            julyAcademyCalendar=calendar!="legacy";
             Cycle.JulyTrial |= julyAcademyCalendar;
-            Log.LogInfo(julyAcademyCalendar ? "CAREER database=IYR-096 intake=July holidayCheck=30-July." :
+            Log.LogInfo(julyAcademyCalendar ? $"CAREER database={calendar.ToUpperInvariant()} intake=July holidayCheck=30-July." :
                 "CAREER database uses the existing calendar.");
             juneFolder=Path.Combine(Paths.ConfigPath,"YouthIntakeLive.June",ReviewRun.Family(loaded.Registered,juneId));
+            juneSnapshotWritten=File.GetLastWriteTimeUtc(file);
             juneLoaded=DateTime.UtcNow;
             juneSlot=loaded;
             juneSession=true;
@@ -76,14 +78,20 @@ public sealed partial class Plugin {
         var now=Environment.TickCount64;
         if (now<junePoll || juneSlot is not {} slot || juneFinished==day)return;
         junePoll=now+120;
+        if (!JuneContext())return;
         bool contractsDone=JuneReview.Completed(juneFolder,day);
         var youth=YouthMode();
-        if (contractsDone && youth==null) {juneFinished=day;return;}
-        if (contractsDone && youth=="follow" && (trip!=null || !Idle()))return;
-        var file=Path.Combine(Games,slot.Registered);
+        var savedSlot=Path.Combine(Games,slot.FileName);
+        HashSet<int>? replay=null;
+        if (contractsDone && initial?.Date==day && trip==null && Idle() &&
+            ReviewRun.Regular(savedSlot) && File.GetLastWriteTimeUtc(savedSlot)==juneSnapshotWritten)
+            replay=JuneReview.ReplayPlayers(juneFolder,day,ReviewRun.Digest(savedSlot),null);
+        if (replay==null && contractsDone && youth==null) {juneFinished=day;return;}
+        if (replay==null && contractsDone && youth=="follow" && (trip!=null || !Idle()))return;
+        var file=replay!=null?savedSlot:Path.Combine(Games,slot.Registered);
         if (!ReviewRun.Regular(file))return;
         var written=File.GetLastWriteTimeUtc(file);
-        if (written<=juneLoaded || !JuneContext())return;
+        if ((replay==null ? written<=juneLoaded : written!=juneSnapshotWritten) || !JuneContext())return;
         SaveSummary saved;
         string identity;
         try { saved=SaveSummary.Load(file,out identity); }
@@ -101,7 +109,7 @@ public sealed partial class Plugin {
         // Consume a completed normal FM save exactly once. No game save input,
         // Continue action or additional holiday leg. Keep this frame bounded
         // while the read-only companion checks the snapshot for this date.
-        juneLoaded=written;
+        if (replay==null)juneLoaded=written;
         Log.LogInfo($"JUNE reviewing FM save {day:yyyy-MM-dd} holiday={trip!=null} flags={control?.m_gameStateFlags}.");
         using var review=new ReviewRun(ReaderPath,ReaderSHA,juneFolder,file,day,juneId,initial.Club,youth!=null,transientInput:julyAcademyCalendar && youth==null);
         if (!review.WaitForResult(90000))throw new InvalidDataException("Reader timed out");
@@ -122,6 +130,11 @@ public sealed partial class Plugin {
             if (parents.Length==1)protect=parents[0].Parent;
         }
         if (protect==null)throw new InvalidDataException("Missing human club confirmation");
+        if (replay!=null) {
+            var verifiedReplay=JuneReview.ReplayPlayers(juneFolder,day,digest,protect);
+            if (verifiedReplay==null || !replay.SetEquals(verifiedReplay))
+                throw new InvalidDataException("Reloaded save or contract receipt changed");
+        }
 
         int actor=liveHuman!.Value;
         var session=sessionId;
@@ -138,7 +151,7 @@ public sealed partial class Plugin {
                 ReviewYouthTeams(review,rows,protect.Value,actor,session!.Value,youth,SameSave);
             } catch(Exception e) { Warn("U18 review stopped: "+e.Message); }
         }
-        if (contractsDone) {
+        if (contractsDone && replay==null) {
             // A later youth checkpoint must never re-enter the termination loop.
             juneFinished=day;
             ReviewYouth();
@@ -146,31 +159,32 @@ public sealed partial class Plugin {
         }
         var scope=db!.Schools(calendar:review.Scope);
         Log.LogInfo($"JUNE calendar parents={scope.Count}/{review.Scope.Count} after {Environment.TickCount64-now} ms.");
-        var sent=JuneReview.AlreadySent(juneFolder,day);
+        var sent=replay==null?JuneReview.AlreadySent(juneFolder,day):new HashSet<int>();
         var prepared=JuneReview.StablePlan(StillCurrent,
             ()=>scope.Values.SelectMany(db.Members).ToArray(),
             snapshot=>JuneReview.Prepare(day,rows,scope,protect,snapshot,actor)
-                .Where(item=>!sent.Contains(item.Player.Id)).ToArray(),
+                .Where(item=>replay?.Contains(item.Player.Id)??!sent.Contains(item.Player.Id)).ToArray(),
             attempt=>Log.LogInfo($"JUNE registration difference {day:yyyy-MM-dd} comparison={attempt}. No dispatch yet."));
         Log.LogInfo($"JUNE {day:yyyy-MM-dd} filtered={rows.Length} matched={prepared.Length} protected={protect}.");
         if (!StillCurrent())throw new InvalidDataException("Review context changed at receipt");
-        // Claim the batch before queuing even one action. A partial batch must never be replayed.
-        using var ledger=new StreamWriter(new FileStream(receipt,FileMode.CreateNew,FileAccess.Write,FileShare.Read));
-        ledger.WriteLine($"{day:yyyyMMdd}\t{digest}\t{prepared.Length}\t{protect}");
-        ledger.Flush();
+        // The original receipt proves the exact input of a replay. Preserve it.
+        // On this load only, the in-memory marker guards against a second dispatch.
+        using var ledger=replay==null
+            ?new StreamWriter(new FileStream(receipt,FileMode.CreateNew,FileAccess.Write,FileShare.Read)){AutoFlush=true}
+            :null;
+        ledger?.WriteLine($"{day:yyyyMMdd}\t{digest}\t{prepared.Length}\t{protect}");
         juneFinished=day;
+        if (replay!=null)Log.LogInfo($"JUNE reloaded original save: revalidated {prepared.Length}/{replay.Count} requests.");
         foreach(var (player,person) in prepared) {
             if (!JuneContextForDispatch() || today.Date!=day || !season.Career.Matches(today,selected) ||
                 sessionId!=session || liveHuman!=actor || selected!=employer)
                 throw new InvalidDataException("Stopped during dispatch. Do not retry this save.");
             var action=TerminationReference(sessionId!.Value);
             var data=TerminationRequest(liveHuman!.Value,person,player.Team);
-            ledger.WriteLine($"{player.Id}\t{person}\t{player.Parent}\t{player.Current}\t{player.Team}\t{player.End:yyyyMMdd}");
-            ledger.Flush();
+            ledger?.WriteLine($"{player.Id}\t{person}\t{player.Parent}\t{player.Current}\t{player.Team}\t{player.End:yyyyMMdd}");
             channel!.SendEvent((uint)InteropEventIDs.EventFmxDoAction,action,data);
         }
-        ledger.WriteLine($"END\t{prepared.Length}");
-        ledger.Flush();
+        ledger?.WriteLine($"END\t{prepared.Length}");
         Log.LogInfo($"JUNE queued={prepared.Length} date={day:yyyy-MM-dd}. Verify each outcome in a later save.");
         ReviewYouth();
     }

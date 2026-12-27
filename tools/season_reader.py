@@ -6,6 +6,20 @@ from collections import Counter,defaultdict
 import fmsave
 def get_hash(file):
     with file.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+
+
+def mature_player_distribution(checks):
+    """Recognize a high population ratio independently of the player data layout."""
+    player_checks = {gate.name: gate for gate in checks}
+    share = player_checks.get('handling_above_finishing')
+    independent = ('outfield_goalkeeper_block_low', 'with_natural_position')
+    return bool(share and share.applied and not share.passed
+                and share.observed is not None and share.maximum is not None
+                and share.maximum < share.observed <= 1
+                and all(name in player_checks and player_checks[name].applied and player_checks[name].passed
+                        for name in independent))
+
+
 def extract(path,day,teams,*,review=False,youth_folder=None):
     start=day.year if day.month>=7 else day.year-1
     digest=get_hash(path)
@@ -76,6 +90,11 @@ def extract(path,day,teams,*,review=False,youth_folder=None):
             except Exception as exc:
                 (youth_folder/'youth-error.txt').write_text(
                     type(exc).__name__+' '+str(exc)[:240],encoding='utf-8')
-        gates=[label+'.'+g.name for label,item in game.reader_checks().items() for g in item.gates if g.applied and not g.passed]
+        checks=game.reader_checks()
+        gates=[label+'.'+g.name for label,item in checks.items() for g in item.gates if g.applied and not g.passed]
+        players_check = checks.get('players')
+        if players_check and mature_player_distribution(players_check.gates):
+            gates.remove('players.handling_above_finishing')
+            info.append('Player handling-to-finishing population ratio above the baseline; position and layout checks passed.')
     if get_hash(path)!=digest:raise ValueError('save changed')
     return dict(date=str(day),sha=digest,year=start,players=items,warnings=info,gates=gates,serie_a=serie_a,scope=scope,levels=levels)

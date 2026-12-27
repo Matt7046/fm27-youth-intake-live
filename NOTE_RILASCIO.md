@@ -1,3 +1,25 @@
+# Youth Intake Live 0.18.0
+
+## Italiano
+
+Youth Intake Live è un plugin facoltativo per Italian Youth Revolution 1.00.0 su Windows x64. Al primo salvataggio locale propone l’attivazione, conserva l’originale e apre una copia registrata. Dopo il caricamento mostra il risultato del controllo delle 37 società e 78 affiliate.
+
+Il ciclo di fine luglio gestisce le promozioni per età, le assegnazioni della nuova leva e il controllo del ruolo dei portieri. Ha una sola data tecnica per le vacanze con una data di rientro specifica. Se Football Manager interrompe la vacanza per l’elaborazione prevista, YIL riprende mantenendo la destinazione selezionata. Con Continua il gioco mostra il riepilogo quando torna disponibile. La gestione delle rose avviene sui club CPU e rispetta il club allenato dall’utente.
+
+Le revisioni dei contratti usano i salvataggi locali ordinari dal 1° giugno, compresi gli autosalvataggi. Se ricarichi esattamente il salvataggio che ha generato le richieste, YIL ricontrolla quelle ancora valide prima di reinviarle. La modifica copre anche il caso in cui il gioco toglie l’incarico all’allenatore durante una vacanza e l’autosalvataggio successivo arriva dopo la leva. Le variazioni nelle rose estranee alla richiesta di svincolo non ritardano i contratti già verificati. Per i portieri resta la verifica dei tre portieri da conservare.
+
+## English
+
+Youth Intake Live is an optional Windows x64 plugin for Italian Youth Revolution 1.00.0. On the first local save, it offers to activate the plugin, preserves the original and opens a registered copy. On load it shows the result of verifying 37 clubs and 78 youth or reserve affiliates.
+
+The late-July cycle handles age-group moves, intake assignments and goalkeeper coverage. Dated holidays have one scheduled checkpoint, after which YIL resumes the holiday to the selected destination. With Continue, the intake summary appears when the game returns control. Squad management runs for AI clubs and protects the club managed by the player.
+
+Contract reviews use regular local saves from 1 June onward, including autosaves. When you reload the exact save that triggered the requests, YIL revalidates eligible requests before sending them again. This version also handles losing a job on holiday when the first confirming autosave comes after the intake checkpoint. Unrelated squad changes do not delay verified release requests. Goalkeeper releases still require three keepers to remain.
+
+[Guida italiana](GUIDA-LOCALE.md) · [English setup](SETUP-EN.md) · [Report del collaudo / Test report](https://colorsdev.tech/fm27-italian-youth-revolution/#collaudo)
+
+---
+
 # Youth Intake Live 0.17.1
 
 Se **Continua** attraversa il 30 luglio durante l’elaborazione, YIL recupera alla prima sosta utile fino al 6 agosto, con il riferimento pre-leva verificato nella stessa sessione. Fuori vacanza, **Gestione nuove leve** mostra il riepilogo delle operazioni concluse. Per aggiornare una copia YIL già registrata, chiudi FM e sostituisci i file del plugin.
@@ -58,7 +80,7 @@ YIL legge i partecipanti ai campionati dal calendario della partita salvata. Son
 - Un giocatore di movimento può essere svincolato anche se ha giocato soltanto con Primavera o U18 della stessa società nella stagione esaminata. Una presenza in prima squadra, U23 o altrove lo protegge. La regola di base per gli inattivi resta indipendente da CA e PA.
 - Un portiere deve aver totalizzato zero presenze ufficiali in tutte le squadre. YIL verifica che restino almeno tre altri portieri della prima squadra con contratto attivo e fuori prestito, dando precedenza a quelli con CA più alta. Se sono già tre o meno, non interviene.
 - Restano protetti i giocatori in prestito, tutto il club allenato dall’utente e i casi senza riscontri sufficienti. Per riconoscere una stagione intera si verifica la presenza nel club entro il 31 agosto della stagione esaminata. Le nuove leve di marzo non sono quindi valutate dopo pochi mesi.
-- YIL invia una richiesta al gioco dopo il salvataggio. Gli effetti si verificano nella partita in corso e vengono registrati al successivo salvataggio di FM. Se ricarichi la copia precedente, la ricevuta impedisce di inviare di nuovo le stesse richieste.
+- YIL invia una richiesta al gioco dopo il salvataggio. Gli effetti si verificano nella partita in corso e vengono registrati al successivo salvataggio di FM. Quando ricarichi il salvataggio esatto precedente alle richieste, YIL lo riconosce dalla ricevuta e invia di nuovo soltanto quelle ancora valide.
 
 Il lettore lavora in locale e include Python e FM Save 0.21.0. Il supporto alla build 27.2.1+2536568 è parziale. YIL verifica versione, carriera, data, allenatore e rose prima dell’invio. Conserva le copie di sicurezza delle verifiche e le ricevute in `BepInEx/config/YouthIntakeLive.June`. Prevedi spazio per una copia per verifica.
 

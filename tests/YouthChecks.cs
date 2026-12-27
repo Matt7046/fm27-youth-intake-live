@@ -66,10 +66,43 @@ internal static class YouthChecks {
         var old=P(1) with {Birth=cutoff.AddDays(-1)};
         var reg=new Registration(11,old.Id,100,110,old.Birth,old.Start,old.End,true);
         var prior=new Promotion(reg,120);
+        var donor=Enumerable.Range(20,13).Select(id=>P(id,120,id==20?20:1)).ToArray();
+        var selection=donor.Select(p=>p.Id).ToHashSet();
+        var oneShort=donor.Concat(Enumerable.Range(50,10).Select(id=>P(id))).ToArray();
+        Test(YouthBalance.FillFromOlderSquads(f,oneShort,day,selection).Length==1 &&
+            YouthBalance.FillFromOlderSquads(f,oneShort,day,selection).All(p=>p.Gk==1),
+            "one U18 vacancy moves only one verified outfield player");
+        Test(YouthBalance.FillFromOlderSquads(f,donor.Take(11).ToArray(),day,selection).Length==0 &&
+            YouthBalance.FillFromOlderSquads(f,donor.Where(p=>p.Gk!=20).ToArray(),day,selection).Length==0 &&
+            YouthBalance.FillFromOlderSquads(f,oneShort,day,new()).Length==0,
+            "protect Primavera cover and require a verified donor");
+        Test(YouthBalance.FillFromOlderSquads(f with {Primavera=false},donor.Take(11).ToArray(),day,selection).Length==10,
+            "players in an Under 20 without a league can fill its active Under 18");
+        var window=new DateTime(2031,7,30);
+        var past=reg with {Current=a.U20,Birth=Graduation.PrimaveraFrom(2031).AddDays(-1)};
+        Test(Graduation.PlanCalendarPrimavera(window,new[]{past},new Dictionary<int,Academy>{{100,a}})
+            .SequenceEqual(new[]{new Promotion(past,a.Parent)}) &&
+            Graduation.PlanCalendarPrimavera(window,new[]{past with {Birth=Graduation.PrimaveraFrom(2031)}},
+                new Dictionary<int,Academy>{{100,a}}).Length==0 &&
+            Graduation.PlanCalendarPrimavera(window,new[]{past with {Current=a.Parent}},
+                new Dictionary<int,Academy>{{100,a}}).Length==0,
+            "calendar Primavera promotes only verified out-of-age U20 registrations once");
         {
             const int sm=YouthBalance.SanMarinoAcademy;
             var academy=new Academy("San Marino Academy",sm,110,120,0);
             YouthFamily academyFamily=new(academy,false,new(){{sm,1},{110,2},{120,3}});
+            var available=donor.Take(11).Select(p=>p with {Parent=sm,Current=academy.U20}).ToArray();
+            Test(YouthBalance.FillFromOlderSquads(academyFamily,available,day,selection).Length==0 &&
+                YouthBalance.FillFromOlderSquads(academyFamily with {SammarineseCalendar=true},available,day,selection).Length==10,
+                "Academy U18 can recover players only with a verified domestic calendar");
+            var senior=donor.Select(p=>p with {Parent=sm,Current=sm,
+                Birth=p.Id==21?cutoff:cutoff.AddYears(-1)}).ToArray();
+            var academyActive=academyFamily with {SammarineseCalendar=true};
+            Test(YouthBalance.FillFromOlderSquads(academyActive,senior,day,selection).Select(p=>p.Id)
+                    .SequenceEqual(new[]{21}) &&
+                YouthBalance.FillFromOlderSquads(academyActive,senior.Take(11).ToArray(),day,selection).Length==0 &&
+                YouthBalance.FillFromOlderSquads(academyActive,senior.Skip(1).ToArray(),day,selection).Length==0,
+                "Academy first team keeps one goalkeeper and ten outfield players");
             var youngster=P(2,sm,20) with {Parent=sm};
             var boys=new[]{old with {Parent=sm},youngster,old with {Parent=sm,Id=3},
                 youngster with {Id=4,Birth=old.Birth},youngster with {Id=5,Birth=old.Birth},
@@ -131,6 +164,10 @@ internal static class YouthChecks {
         Test(Plan(g,b,c).Moves.Single().Destination==110 && Plan(g,b).Status==KeeperStatus.Protected,"keep two U20");
         Test(Plan(g with{Owned=false},b,c).Moves.Length==0,"loan does not provide cover");
         Test(Plan(g with{Current=110},b,c).Status==KeeperStatus.Covered,"one keeper suffices");
+        var unavailable=Enumerable.Range(5,3).Select(i=>P(i,120,20)).ToArray();
+        Test(Plan(unavailable.Append(g with{Current=110,End=day}).ToArray()).Moves.Single().Keeper &&
+            Plan(g with{Current=110,Owned=false},b,c).Status!=KeeperStatus.Covered,
+            "an expired or unavailable U18 keeper does not cover the roster");
         Test(Plan(g with{Birth=default}).Status==KeeperStatus.Uncertain &&
             Plan(P(1)).IntakeYear==2032 && Plan(b).IntakeYear==0,"missing vs unavailable");
         Test(Plan(Enumerable.Range(1,3).Select(i=>P(i,100,20)).ToArray()).Moves.Length==0 &&

@@ -4,9 +4,31 @@ static class TrialJuly {
         ok(!Cycle.JulyTrial && Cycle.TrialName("YIL - Leva 096 Luglio.fm") &&
             Cycle.TrialName("YIL - Leva 096 Luglio B.fm") && Cycle.TrialName("YIL - Leva 096 Luglio C.fm") && !Cycle.TrialName("YIL - Staff 096 YIL017.fm"),"isolated test career");
         Cycle.JulyTrial=true;
+        var seasonFamilies=Enumerable.Range(1,92).Select(id=> {
+            var club=new Academy("Club "+id,id,500+id,0,0);
+            if (id==1)club=club with {Parent=YouthBalance.SanMarinoAcademy};
+            return new YouthFamily(club,false,new() {{club.Parent,id},{club.U18,1000+id}});
+        }).ToArray();
+        var savedReference=new JulyReference("A3745D28017980C0",1135,new(2027,7,10),new(2027,6,30),
+            seasonFamilies,Enumerable.Range(1,3000).ToArray(),Enumerable.Range(1,2000).ToDictionary(id=>id,_=>110));
+        var referencePath=Path.Combine(Path.GetTempPath(),"yil-reference-"+Guid.NewGuid().ToString("N")+".json");
+        try {
+            savedReference.Write(referencePath);
+            var restored=JulyReference.Read(referencePath)!;
+            ok(restored.Families.Length==92 && restored.Known.SequenceEqual(savedReference.Known) &&
+                restored.Potentials.Count==2000 && restored.Potentials[1980]==110 &&
+                restored.Matches(savedReference.Career,1135,new(2027,7,20),new(2027,7,30)) &&
+                !restored.Matches("6B995D28017980C0",1135,new(2027,7,20),new(2027,7,30)) &&
+                !restored.Matches(savedReference.Career,1110,new(2027,7,20),new(2027,7,30)) &&
+                !restored.Matches(savedReference.Career,1135,new(2027,7,9),new(2027,7,30)) &&
+                !restored.Matches(savedReference.Career,1135,new(2028,7,20),new(2028,7,30)),
+                "July baseline survives reload but cannot cross career, manager, earlier save or season");
+        } finally {File.Delete(referencePath);}
         ok(SpringDay.ValidJulyBasis(new(2028,6,19),new(2028,8,1)) &&
             !SpringDay.ValidJulyBasis(new(2027,6,19),new(2028,8,1)) &&
-            !SpringDay.ValidJulyBasis(new(2028,7,31),new(2028,8,1)) &&
+            SpringDay.ValidJulyBasis(new(2028,7,31),new(2028,8,1)) &&
+            SpringDay.ValidJulyBasis(new(2028,8,6),new(2028,8,6)) &&
+            !SpringDay.ValidJulyBasis(new(2028,8,2),new(2028,8,1)) &&
             !SpringDay.ValidJulyBasis(new(2028,6,19),new(2028,8,7)),
             "late normal play still verifies the keeper calendar within the active summer window");
         try {
