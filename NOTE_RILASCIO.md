@@ -8,6 +8,10 @@ Il ciclo di fine luglio gestisce le promozioni per età, le assegnazioni della n
 
 Le revisioni dei contratti usano i salvataggi locali ordinari dal 1° giugno, compresi gli autosalvataggi. Se ricarichi esattamente il salvataggio che ha generato le richieste, YIL ricontrolla quelle ancora valide prima di reinviarle. La modifica copre anche il caso in cui il gioco toglie l’incarico all’allenatore durante una vacanza e l’autosalvataggio successivo arriva dopo la leva. Le variazioni nelle rose estranee alla richiesta di svincolo non ritardano i contratti già verificati. Per i portieri resta la verifica dei tre portieri da conservare.
 
+Con il passare delle stagioni FM può accumulare giocatori sotto contratto che non scendono mai in campo. Per lasciare spazio alle nuove leve e contenere le rose, YIL può chiedere a FM di svincolare i giocatori inutilizzati che soddisfano i criteri previsti. In Serie A–D valuta anche i fuori età con abilità e potenziale sotto le soglie della categoria, secondo le regole dettagliate nella guida. Il club che alleni e i giocatori in prestito sono protetti. Per svincolare un portiere, devono restarne almeno tre in prima squadra.
+
+In prove dedicate con Heffem Academy Manager 1.3.19, Youth Intake Live si è attivato allenando Inter, Inter Under 23, Inter Under 20 e Inter Under 18. Dalla prima squadra, tutti e tre i prospetti annunciati da Academy Manager sono entrati nella leva ufficiale e sono rimasti dopo la ricarica. Negli incarichi giovanili, il pannello Heffem rimanda all’accademia della società madre, gestibile dalla prima squadra.
+
 ## English
 
 Youth Intake Live is an optional Windows x64 plugin for Italian Youth Revolution 1.00.0. On the first local save, it offers to activate the plugin, preserves the original and opens a registered copy. On load it shows the result of verifying 37 clubs and 78 youth or reserve affiliates.
@@ -15,6 +19,10 @@ Youth Intake Live is an optional Windows x64 plugin for Italian Youth Revolution
 The late-July cycle handles age-group moves, intake assignments and goalkeeper coverage. Dated holidays have one scheduled checkpoint, after which YIL resumes the holiday to the selected destination. With Continue, the intake summary appears when the game returns control. Squad management runs for AI clubs and protects the club managed by the player.
 
 Contract reviews use regular local saves from 1 June onward, including autosaves. When you reload the exact save that triggered the requests, YIL revalidates eligible requests before sending them again. This version also handles losing a job on holiday when the first confirming autosave comes after the intake checkpoint. Unrelated squad changes do not delay verified release requests. Goalkeeper releases still require three keepers to remain.
+
+Over several seasons FM can accumulate players who stay under contract without playing. To make room for incoming youth players and keep squads manageable, YIL can ask FM to release unused players who meet its criteria. In Serie A–D it also checks players who have aged out against ability and potential thresholds for their division, as detailed in the guide. Your club and players on loan are protected. A goalkeeper can only be released if at least three senior goalkeepers remain.
+
+In dedicated tests with Heffem Academy Manager 1.3.19, Youth Intake Live activated when managing Inter, Inter U23, Inter U20 and Inter U18. From the first-team role, all three players announced by Academy Manager joined the official intake and were still there after reloading. In the youth roles, Heffem points to the parent club’s academy, which is managed from the first-team role.
 
 [Guida italiana](GUIDA-LOCALE.md) · [English setup](SETUP-EN.md) · [Report del collaudo / Test report](https://colorsdev.tech/fm27-italian-youth-revolution/#collaudo)
 
