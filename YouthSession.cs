@@ -50,7 +50,7 @@ public sealed partial class Plugin {
             throw new InvalidDataException("Mismatched youth group");
         bool Safe()=>local && current() && day==stamp && selected is null or <0 &&
             managerKnown && job!=Job.Country && career && trip==null && Idle() &&
-            !File.Exists(StopFile) && CareerMap.ValidName(approved) && liveHuman==actor && sessionId==session;
+            !File.Exists(StopFile) && CareerMap.ValidLocalName(approved) && liveHuman==actor && sessionId==session;
         if (YouthMode()!=mode || !current() || local && !Safe())return;
         var batch=new List<Promotion>();
         var deferred=new HashSet<int>();

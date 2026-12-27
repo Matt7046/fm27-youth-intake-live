@@ -42,10 +42,11 @@ public sealed partial class Plugin {
     // BreakIntoProcessing, a match, a task, a save or a holiday action.
     static bool AllowContinue(InteropEventIDs __0) {
         if(__0 is not (InteropEventIDs.EventFmxContinueGame or InteropEventIDs.EventFmxContinueGameOnIdle
-            or InteropEventIDs.EventFmxContinueGameFromTimer) || plugin is not {} p ||
-            !Cycle.JulyTrial || p.control==null)return true;
+            or InteropEventIDs.EventFmxContinueGameFromTimer) || plugin is not {} p)return true;
         try {
-            if(!p.ManualIntake() || !p.Idle())return true;
+            if(p.HoldReloadContinue() && (__0!=InteropEventIDs.EventFmxContinueGameOnIdle || p.Idle()))
+                return false;
+            if(!Cycle.JulyTrial || !p.ManualIntake() || !p.Idle())return true;
             if(SpringDay.Window(p.day) && p.pause.Open && p.pause.Presented==p.day &&
                DialogManager.Instance?.IsDialogVisibleOrQueued(IntakeId)==true)return false;
             if(SpringDay.Window(p.day) && p.reload==null && p.ManualDue() && p.ReadyForSpring() && DialogManager.Instance is {} dm &&
@@ -60,6 +61,7 @@ public sealed partial class Plugin {
     }
 
     bool ManualIntake() => Cycle.JulyTrial && split==null && trip==null && !blocked && !restarting &&
+        CareerContext() &&
         control!=null && !control.IsLoading && control.m_gameManagersOnClient.Value==1 &&
         (control.m_gameStateFlags & (Flags.OnHoliday|Flags.RunningToDate|Flags.Saving|Flags.AddingHumanManager|
           Flags.NeedHumanManager|Flags.Match|Flags.MatchLoading))==0;

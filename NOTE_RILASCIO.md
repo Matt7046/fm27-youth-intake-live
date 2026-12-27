@@ -1,3 +1,19 @@
+# Youth Intake Live 0.18.1
+
+## Italiano
+
+- YIL riprende la verifica dopo la ricarica appena Football Manager termina l’elaborazione.
+- La linguetta YIL in basso a destra permette di vedere lo stato e di attivare o disattivare il plugin per la carriera. Un nuovo salvataggio locale verificato conserva lo stato con **Salva con nome**.
+- Corretto il passaggio della leva all’Under 18 con il calendario ridotto. Negli incarichi giovanili, YIL chiede a FM di assegnare all’Under 18 anche i nuovi tesserati del proprio club finiti in prima squadra.
+
+## English
+
+- YIL resumes verification after loading as soon as Football Manager finishes processing.
+- The YIL tab at the lower right shows the career’s status and lets you enable or disable it. A verified local **Save As** keeps that setting.
+- Fixed intake assignments to the U18s when only part of the youth calendar is available. If you coach a youth side, YIL asks FM to assign your club’s new first-team intake players to the U18s.
+
+---
+
 # Youth Intake Live 0.18.0
 
 ## Italiano

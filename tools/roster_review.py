@@ -10,7 +10,7 @@ from june_batch import confirmed
 from season_reader import extract, get_hash
 
 
-def review(path, day, out, digest, *, youth=False, spring=False):
+def review(path, day, out, digest, *, youth=False, spring=False, summer=False):
     if spring:
         if not youth or not dt.date(2026, 8, 1) <= day <= dt.date(2400, 5, 31):
             raise ValueError("Invalid academy calendar date")
@@ -24,7 +24,7 @@ def review(path, day, out, digest, *, youth=False, spring=False):
         raise ValueError("New empty review folder required")
     if get_hash(path).upper()!=digest:
         raise ValueError("Save changed")
-    day_data = extract(path,day,None,review=True,youth_folder=out if youth else None)
+    day_data = extract(path,day,None,review=True,youth_folder=out if youth else None,allow_partial_youth=summer)
     if day_data['sha'].upper()!=digest:
         raise ValueError("Different source")
     # Use completed season history for one year. Sparse current stats alone
@@ -58,9 +58,11 @@ if __name__=='__main__':
             print(type(exc).__name__, str(exc)[:240], file=sys.stderr)
             sys.exit(1)
         sys.exit(0)
-    if len(sys.argv)!=5 and not (len(sys.argv)==6 and sys.argv[5] in ('--youth','--spring')):sys.exit(2)
+    options = ('--youth', '--spring', '--summer')
+    if len(sys.argv)!=5 and not (len(sys.argv)==6 and sys.argv[5] in options):sys.exit(2)
     try:
-        review(Path(sys.argv[1]),dt.date.fromisoformat(sys.argv[2]),Path(sys.argv[3]),sys.argv[4],youth=len(sys.argv)==6,spring=sys.argv[-1]=='--spring')
+        review(Path(sys.argv[1]),dt.date.fromisoformat(sys.argv[2]),Path(sys.argv[3]),sys.argv[4],
+               youth=len(sys.argv)==6,spring=sys.argv[-1] in ('--spring','--summer'),summer=sys.argv[-1]=='--summer')
     except Exception as exc:
         print(type(exc).__name__,str(exc)[:240],file=sys.stderr)
         sys.exit(1)

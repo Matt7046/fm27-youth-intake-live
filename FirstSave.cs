@@ -38,13 +38,41 @@ internal sealed record FirstSave(string Source,string Destination) {
         var target=Path.Combine(games,CareerMap.Prefix+unique.Single());
         return target.Length<=245?new(original,target):null;
     }
+    internal static FirstSave? FromLoaded(string games,string? title,string? extension,string? folder,string registry) {
+        if (extension!=".fm" || string.IsNullOrWhiteSpace(title) || title!=title.Trim() ||
+            folder==null || folder!="" && (!Path.IsPathFullyQualified(folder) ||
+                !string.Equals(Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar),
+                    games.TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase)))return null;
+        var name=title.EndsWith(".fm",StringComparison.OrdinalIgnoreCase)?title:title+".fm";
+        var leaf=Path.GetFileName(name);
+        if (leaf!=name && (!Path.IsPathFullyQualified(name) ||
+            !string.Equals(Path.GetDirectoryName(Path.GetFullPath(name)),games,StringComparison.OrdinalIgnoreCase)))return null;
+        if (leaf.IndexOfAny(Path.GetInvalidFileNameChars())>=0 ||
+            leaf.StartsWith(CareerMap.Prefix,StringComparison.OrdinalIgnoreCase))return null;
+        var source=Path.Combine(games,leaf);
+        if (!ReviewRun.Regular(source))return null;
+        bool backup=leaf.Equals("last save overwrite backup.fm",StringComparison.OrdinalIgnoreCase);
+        var original=backup?null:Resolve(games,new[]{leaf});
+        if (!backup && original==null)return null;
+        var stem=backup?"Backup FM":Path.GetFileNameWithoutExtension(original!.Name)[CareerMap.Prefix.Length..];
+        for (int copy=1;copy<=20;copy++) {
+            var nameCopy=CareerMap.Prefix+stem+(copy==1?"":$" {copy}")+".fm";
+            var target=Path.Combine(games,nameCopy);
+            if (!CareerMap.ValidName(nameCopy) || target.Length>245)return null;
+            var candidate=new FirstSave(source,target);
+            if (candidate.Unused(registry))return candidate;
+        }
+        return null;
+    }
+
     internal bool Unused(string registry) {
-        foreach(var s in SaveRotation.Slots(Name)) {
-            var f=Path.Combine(Path.GetDirectoryName(Destination)!,s.FileName);
-            if(File.Exists(f)||Directory.Exists(f) || File.Exists(registry+"."+s.FileName+".season"))return false;
+        var slots=SaveRotation.Slots(Name).Select(s=>s.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach(var slot in slots) {
+            var f=Path.Combine(Path.GetDirectoryName(Destination)!,slot);
+            if(File.Exists(f)||Directory.Exists(f) || File.Exists(registry+"."+slot+".season"))return false;
         }
         return !File.Exists(registry) || ReviewRun.Regular(registry) &&
-            !File.ReadLines(registry).Take(129).Any(n=>string.Equals(n.Trim(),Name,StringComparison.OrdinalIgnoreCase));
+            !File.ReadLines(registry).Take(129).Any(n=>slots.Contains(n.Trim()));
     }
     internal ProcessStartInfo Prepare(string script,string digest,string root) {
         if(!ReviewRun.Trusted(script,digest))throw new InvalidDataException("Setup file mismatch");
@@ -53,8 +81,10 @@ internal sealed record FirstSave(string Source,string Destination) {
             WindowStyle=ProcessWindowStyle.Hidden
         };
         start.Environment["PSModulePath"]=Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","Modules");
+        var title=Path.GetFileNameWithoutExtension(Name)[CareerMap.Prefix.Length..];
         foreach(var arg in new[]{"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","RemoteSigned",
-            "-File",script,"-Partita",Source,"-BepInEx",root,"-CartellaPartite",Path.GetDirectoryName(Source)!,"-SoloNuova"})
+            "-File",script,"-Partita",Source,"-NomeCopia",title,"-BepInEx",root,
+            "-CartellaPartite",Path.GetDirectoryName(Source)!,"-SoloNuova"})
             start.ArgumentList.Add(arg);
         return start;
     }

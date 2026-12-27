@@ -60,6 +60,12 @@ internal static class IntakeRouting {
     internal static bool CanRecheck(DateTime day) => day.Year>=2027 &&
         (day.Month is 8 or 9 || day.Month==7 && day.Day>=ScheduledDay);
 
+    internal static bool ControlsAffiliate(Academy club, int? managedClub) =>
+        managedClub is >0 && (managedClub==club.U18 || managedClub==club.U20 || managedClub==club.U23);
+
+    internal static bool RoutesIntake(Academy club, int protectedClub, int? managedClub) =>
+        club.Parent==protectedClub ? ControlsAffiliate(club,managedClub) : club.U23>0;
+
     internal static bool VerifiedCohort(Registration[] players) =>
         players.Length>=5 && players.Select(player=>player.Start).Distinct().Count()==1;
 
@@ -72,6 +78,15 @@ internal static class IntakeRouting {
         senior.Attached && senior.Current==club.Parent && senior.Unique>0 &&
         (current with {Current=senior.Current, Person=senior.Person}) == senior &&
         VerifiedYouthSource(club,current,senior.Unique-1);
+
+    internal static bool CanRequestSeniorIntake(Academy club,int? managedClub,DateTime day,
+        Registration observed,Registration live) =>
+        CanRecheck(day) && ControlsAffiliate(club,managedClub) &&
+        observed.Attached && observed.Unique>0 && observed.Parent==club.Parent &&
+        observed.Current==club.Parent && (live with {Person=observed.Person})==observed &&
+        live.Person is >0 and <0x1000000 && live.Birth>=Graduation.AllieviFrom(day.Year) &&
+        live.Birth<=live.Start.AddYears(-14) && live.End>day &&
+        live.Start.Year==day.Year && live.Start.Month==7 && live.Start.Day is >=15 and <=17;
 }
 
 internal enum CheckMove { Ready, Arrived, Conflict }

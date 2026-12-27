@@ -80,7 +80,7 @@ public sealed partial class Plugin {
                         school.Sides.Count!=p.Value.Teams.Count || p.Value.Teams.Any(team=>
                             !school.Sides.TryGetValue(team.Key,out var side) || team.Value!=side.Id)))
                         throw new InvalidDataException("Changed academy IDs in restored July reference");
-                    var snapshot=new YouthSnapshot(families,Array.Empty<YouthPlayer>());
+                    var snapshot=new YouthSnapshot(families,Array.Empty<YouthPlayer>(),savedReference.Partial);
                     var known=savedReference.Known.ToHashSet();
                     var potentials=savedReference.Potentials.ToDictionary(p=>p.Key,p=>(0,p.Value));
                     singleKeeperCalendar=new(savedReference.Calendar,snapshot,known,potentials);
@@ -98,7 +98,8 @@ public sealed partial class Plugin {
                     var path=FindSingleKeeperCalendar(currentSeason:false,referenceOnly:afterIntake);
                     if (path!=null) {
                         var saved=SaveSummary.Load(path);
-                        singleKeeperReader=new ReviewRun(ReaderPath,ReaderSHA,KeeperRoot,path,saved.Date,juneId,initial.Club,true,true,transientInput:true);
+                        singleKeeperReader=new ReviewRun(ReaderPath,ReaderSHA,KeeperRoot,path,saved.Date,juneId,saved.Club,
+                            true,true,transientInput:true,summer:true);
                         Log.LogInfo($"INTAKE keeper calendar reading {saved.Date:yyyy-MM-dd}.");
                     }
                     return;
@@ -126,12 +127,15 @@ public sealed partial class Plugin {
             var observation=afterIntake?calendar:live;
             var recorded=new JulyReference(juneId,initial.Club,observation.Day,calendar.Day,
                 calendar.Snapshot.Families.Values.ToArray(),observation.Known.ToArray(),
-                calendar.Levels.Where(p=>p.Value.PA is >=1 and <=200).ToDictionary(p=>p.Key,p=>p.Value.PA));
+                calendar.Levels.Where(p=>p.Value.PA is >=1 and <=200).ToDictionary(p=>p.Key,p=>p.Value.PA),
+                calendar.Snapshot.Partial);
             if (!recorded.Matches(juneId,initial.Club,date,date))
                 throw new InvalidDataException("Invalid July reference");
             singleKeeperSchools=schools;
             singleKeeperReference=observation;
             recorded.Write(referencePath);
+            if (calendar.Snapshot.Partial)
+                Log.LogInfo("INTAKE Under 18 Serie C calendar unavailable. Using verified Serie A/B youth clubs.");
             Log.LogInfo($"INTAKE keeper reference {observation.Day:yyyy-MM-dd} clubs={schools.Count} " +
                         $"identities={observation.Known.Count} source={(afterIntake?"rotation":"live")}.");
             if (afterIntake)ObserveCurrentKeeperSeason(reader);
@@ -158,7 +162,7 @@ public sealed partial class Plugin {
             if (path==null)return;
             var saved=SaveSummary.Load(path);
             singleKeeperSeasonReader=new ReviewRun(ReaderPath,ReaderSHA,KeeperRoot,path,saved.Date,juneId,
-                initial!.Club,true,true,transientInput:true);
+                saved.Club,true,true,transientInput:true,summer:true);
             singleKeeperSeasonStarted=Environment.TickCount64;
             Log.LogInfo($"INTAKE keeper new season reading {saved.Date:yyyy-MM-dd}.");
             return;
@@ -167,7 +171,7 @@ public sealed partial class Plugin {
         var calendar=singleKeeperSeasonReader.Spring();
         var map=calendar.Snapshot.Families.ToDictionary(p=>p.Key,p=>p.Value.Club);
         var schools=reader.Schools(calendar:map);
-        if (schools.Count!=map.Count || !schools.ContainsKey(YouthBalance.SanMarinoAcademy))
+        if (schools.Count!=map.Count || !calendar.Snapshot.Partial && !schools.ContainsKey(YouthBalance.SanMarinoAcademy))
             throw new InvalidDataException("Incomplete live academy list for the current season.");
         var newcomers=schools.Keys.Except(singleKeeperSchools!.Keys).ToHashSet();
         Log.LogInfo($"INTAKE keeper new season confirmed {calendar.Day:yyyy-MM-dd} clubs={schools.Count} " +
@@ -187,7 +191,8 @@ public sealed partial class Plugin {
             string identity;
             try { saved=SaveSummary.Load(path,out identity); }
             catch (Exception error) when (error is IOException or InvalidDataException) { continue; }
-            if (identity==juneId && saved.Club==initial!.Club && saved.Date<=day && saved.Date.Year==day.Year &&
+            if (identity==juneId && CareerMap.SameEmployer(saved.Club,initial!.Club) &&
+                saved.Date<=day && saved.Date.Year==day.Year &&
                 (!referenceOnly || JulyReference.BeforeIntake(saved.Date) && saved.Date<=initial.Date) &&
                 (currentSeason ? saved.Date.Month==7 || IntakeRouting.IsRunDate(saved.Date) :
                     saved.Date>=new DateTime(day.Year,4,1) && saved.Date<new DateTime(day.Year,7,15)))

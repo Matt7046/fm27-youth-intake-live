@@ -15,8 +15,9 @@ public sealed partial class Plugin {
         .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute),false)
         .Cast<System.Reflection.AssemblyMetadataAttribute>().SingleOrDefault(a=>a.Key=="YILSetupSHA256")?.Value??"";
     static string SetupScript=>Path.Combine(Paths.PluginPath,"YouthIntakeLive","PreparaCarriera.ps1");
-    sealed class PendingSetup(FirstSave file, DateTime stamp) {
+    sealed class PendingSetup(FirstSave file, DateTime stamp,bool loaded=false) {
         internal readonly FirstSave File=file;
+        internal readonly bool Loaded=loaded;
         internal readonly DateTime Began=stamp;
         internal long When=Environment.TickCount64,Stable;
         internal bool Shown,Accepted,Visible,Reported,Answered;
@@ -28,6 +29,7 @@ public sealed partial class Plugin {
         internal int? Actor,Session,Team;
     }
     PendingSetup? offer;
+    FirstSave? lastSetupSource;
     bool previouslyLoaded,offered;
     LoadGameHandlerModule? loader;
     void WatchFirstSave(Harmony harmony) {
@@ -64,8 +66,9 @@ public sealed partial class Plugin {
     }
     void ResetOffer(string why) {
         offer=null;
+        lastSetupSource=null;
         if(why=="New career" || why.StartsWith("MainMenuScreen",StringComparison.Ordinal)){previouslyLoaded=false;offered=false;}
-        if(why=="Load requested")previouslyLoaded=true;
+        if(why=="Load requested"){previouslyLoaded=true;offered=false;}
     }
     static void CaptureSaveEvent(SaveGameEvent __0) {
         if(plugin is not {} p || __0==null || p.career || p.approved!="" || p.pending!="")return;
@@ -75,7 +78,13 @@ public sealed partial class Plugin {
         } catch(Exception e) {p.Log.LogWarning("SETUP event unavailable "+e.GetType().Name);}
     }
     static void CaptureSave(Record __0) {
-        if(plugin is not {} p || __0==null || p.career || p.approved!="" || p.pending!="" ||
+        if(plugin is not {} p || __0==null)return;
+        if(p.career) {
+            try {p.CaptureSavedBranch(__0);}
+            catch(Exception e) {p.Warn("CAREER save target unavailable. "+e.Message);}
+            return;
+        }
+        if(p.approved!="" || p.pending!="" ||
            p.previouslyLoaded || p.offered || p.blocked || File.Exists(StopFile))return;
         try {
             var candidate=LocalCandidate(__0);
@@ -83,15 +92,36 @@ public sealed partial class Plugin {
                 p.Log.LogInfo($"SETUP no free local target. Resolved={candidate!=null}.");return;
             }
             p.offered=true;
+            p.lastSetupSource=candidate;
             p.offer=new(candidate,DateTime.UtcNow);
             p.Log.LogInfo("SETUP waiting for first save.");
         } catch(Exception e) {p.Log.LogWarning("SETUP skipped "+e.GetType().Name);}
     }
+    void OfferLoadedSave(Record record) {
+        if (offered || File.Exists(StopFile))return;
+        string? Read(uint key)=>record.ContainsKey(key) && record[key]?.DataType?.Name=="String"?
+            record[key].AsString():null;
+        var candidate=FirstSave.FromLoaded(Games,Read(SaveTitle),Read(Extension),Read(Folder),CareersFile);
+        if (candidate==null)return;
+        offered=true;
+        lastSetupSource=candidate;
+        offer=new(candidate,DateTime.UtcNow,loaded:true);
+        Log.LogInfo("SETUP checking an unregistered local save after loading.");
+    }
+
+    bool RequestSetupFromStatus() {
+        if(career || offer!=null || lastSetupSource is not {} saved || blocked || File.Exists(StopFile))
+            return false;
+        if(!ReviewRun.Regular(saved.Source) || !saved.Unused(CareersFile))return false;
+        offer=new(saved,DateTime.UtcNow,loaded:previouslyLoaded);
+        return true;
+    }
+
     bool OwnOffer()=>offer is {Shown:true,Visible:true} && DM.Instance is {} dm &&
         dm.IsDialogVisible(OfferId) && dm.m_currentDialog.Value.Type==OfferId;
     // Only intercept our two buttons. The data-only dialog has no game
     // action attached, so close it explicitly from the next update.
-    static bool AcceptOffer()=>AnswerOffer(true);
+    static bool AcceptOffer()=>plugin?.HoldReloadOk()!=true && AnswerOffer(true);
     static bool DeclineOffer()=>AnswerOffer(false);
     static bool AnswerOffer(bool accept) {
         try {
@@ -105,7 +135,7 @@ public sealed partial class Plugin {
             return false;
         } catch {return true;}
     }
-    bool ValidSource()=>!blocked && !previouslyLoaded && !career && approved=="" && pending=="" &&
+    bool ValidSource()=>!blocked && offer?.Loaded==previouslyLoaded && !career && approved=="" && pending=="" &&
         !File.Exists(StopFile) && Idle() && control!.m_gameManagersOnClient.Value==1 &&
         managerKnown && tabs!=null && !tabs.m_hasNoCurrentManager && job!=Job.Country;
     bool VerifySetupJob(SaveSummary saved) {
@@ -148,7 +178,7 @@ public sealed partial class Plugin {
                 !ReviewRun.Regular(file.Source) || !file.Unused(CareersFile))return;
             var written=File.GetLastWriteTimeUtc(file.Source);
             if(s.Stable==0 || written!=s.Written) {s.Stable=now;s.Written=written;return;}
-            if(now-s.Stable<1600 || written<s.Began.AddSeconds(-2))return;
+            if(now-s.Stable<1600 || !s.Loaded && written<s.Began.AddSeconds(-2))return;
             SaveSummary saved;
             try {saved=SaveSummary.Load(file.Source);}catch(IOException){return;}
             if((day!=default && day!=saved.Date) || !VerifySetupJob(saved) ||
@@ -156,12 +186,18 @@ public sealed partial class Plugin {
                 Log.LogInfo($"SETUP skipped. Day={day:yyyy-MM-dd} save={saved.Date:yyyy-MM-dd} job={job} script={ReviewRun.Trusted(SetupScript,SetupHash)}.");
                 offer=null;return;
             }
+            if (s.Loaded && (!ReviewRun.Trusted(ReaderPath,ReaderSHA) ||
+                DatabaseCalendar.Identify(ReaderPath,file.Source)=="legacy")) {
+                offer=null;
+                Log.LogInfo("SETUP loaded save uses an unsupported database.");
+                return;
+            }
             s.Summary=saved;s.Digest=ReviewRun.Digest(file.Source);
             s.Actor=liveHuman;s.Session=sessionId;s.Team=selected;
             s.Shown=true;s.When=now;
             dm.ShowDialog(new DM.DialogData{
                 Type=OfferId, Title="Vuoi attivare Youth Intake Live?",
-                Description="Verrà creata e aperta una copia YIL della carriera. L’originale resterà intatto. Il plugin gestisce le giovanili e gli svincoli automatici delle società CPU.",
+                Description="Verrà creata e aperta una copia YIL della carriera. I salvataggi manuali proseguiranno sulla copia. L’originale resterà intatto.",
                 PrimaryButton=new DM.DialogButtonData{Text="Sì, attiva",IsVisible=true},
                 SecondaryButton=new DM.DialogButtonData{Text="No, grazie",IsVisible=true},
                 TertiaryButton=new DM.DialogButtonData{IsVisible=false},
@@ -173,8 +209,8 @@ public sealed partial class Plugin {
         }
         if(dm.IsDialogVisibleOrQueued(OfferId) || dm.m_isPanelOpen || dm.m_isPanelOpening ||
            (!s.Visible && now-s.When<5000))return;
-        offer=null;
         if(!s.Visible || !s.Accepted || dm.m_isDialogVisible) {
+            offer=null;
             Log.LogInfo("SETUP dismissed. No copy requested.");return;
         }
         bool SameGame()=>ValidSource() && s.Actor==liveHuman && s.Session==sessionId &&
@@ -193,6 +229,7 @@ public sealed partial class Plugin {
            SaveRotation.Resolve(File.ReadLines(CareersFile).Take(128),new[]{file.Name},Games)?.Slot!=1)
             throw new InvalidDataException("Copy not confirmed");
         Log.LogInfo("SETUP verified original and copy.");
+        offer=null;
         bool opened;
         try { opened=OpenPrepared(file); }
         catch(Exception e) { Log.LogWarning("SETUP automatic loading failed "+e.GetType().Name); opened=false; }

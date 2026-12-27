@@ -7,26 +7,30 @@ internal sealed class ReloadCheck {
         registered && !stopped ? new ReloadCheck() : null;
     internal const int SettleMs=1800, LimitMs=8000;
     internal const string Waiting="Verifica delle società in corso. Attendi prima di continuare.";
-    internal const string Failed="Youth Intake Live non si è attivato. Chiudi FM e riapri direttamente questa copia YIL.";
+    internal const string Failed="Youth Intake Live non ha potuto verificare questa carriera. Ricarica il salvataggio per riprovare.";
     internal string? Result {get;private set;}
-    internal bool Started=>start.HasValue;
+    internal bool Started {get;private set;}
     internal bool Reading {get;private set;}
-    long? start, idle;
-    internal bool Expired(long now)=>start is long t && Result==null && now-t>=LimitMs;
+    internal bool Pending=>Result==null;
+    long? idle;
     internal bool Due(long now,bool ready) {
-        if(Reading || Result!=null || Expired(now))return false;
+        if(Reading || !Pending)return false;
         if(!ready){idle=null;return false;}
-        start??=now;
+        Started=true;
         idle??=now;
         if(now-idle<SettleMs)return false;
         Reading=true;
         return true;
     }
-    internal void Finish(bool ok,int clubs,int youth,bool june) {
+    internal void Finish(bool ok,int clubs,int youth,bool june,bool paused=false) {
         if(Result!=null)return;
         if(!Reading || !ok || clubs!=Academy.All.Length ||
            youth!=Academy.All.Sum(a=>a.U23>0?3:2)) {
             Result=Failed;
+            return;
+        }
+        if(paused) {
+            Result="Youth Intake Live è disattivato per questo salvataggio. Puoi riattivarlo dalla linguetta YIL in basso a destra.";
             return;
         }
         Result=$"Youth Intake Live è attivo. Verificate {clubs} società e {youth} squadre affiliate."+

@@ -9,7 +9,7 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 internal sealed class ReviewRun : IDisposable {
     readonly Process process;
     readonly Task<string> readerError;
-    readonly bool academyOnly,transientInput;
+    readonly bool academyOnly,transientInput,summer;
     readonly string folder,backup;
     internal readonly string Source,Hash;
     internal readonly DateTime Day;
@@ -22,17 +22,20 @@ internal sealed class ReviewRun : IDisposable {
         (File.GetAttributes(path)&(FileAttributes.ReparsePoint|FileAttributes.Directory))==0;
     internal static bool Trusted(string path,string expected)=>expected.Length==64 &&
         Path.IsPathFullyQualified(path) && Regular(path) && Digest(path)==expected;
-    internal static string Family(string registered,string identity) {
-        if (!CareerMap.ValidName(registered) || identity.Length!=16 || !identity.All(Uri.IsHexDigit)
+    internal static string Family(string registered,string identity,bool localAlias=false) {
+        if (!(localAlias?CareerMap.ValidLocalName(registered):CareerMap.ValidName(registered)) ||
+            identity.Length!=16 || !identity.All(Uri.IsHexDigit)
             || identity.All(c=>c=='0'))throw new InvalidDataException("Unknown career");
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             registered.ToUpperInvariant()+"\n"+identity)))[..24];
     }
-    internal ReviewRun(string exe,string expected,string root,string file,DateTime day,string identity,int employer,bool youth=false,bool spring=false,bool transientInput=false) {
+    internal ReviewRun(string exe,string expected,string root,string file,DateTime day,string identity,int employer,bool youth=false,bool spring=false,bool transientInput=false,bool summer=false) {
         academyOnly=spring;
+        this.summer=summer;
+        if (summer && !spring)throw new ArgumentException("A summer reference cannot authorize contract reviews");
         this.transientInput=transientInput;
         if ((spring ? !youth || day<new DateTime(2026,8,1) || day.Year>2400 : !JuneReview.Due(day)) || !Trusted(exe,expected) || !Regular(file) ||
-            !CareerMap.ValidName(Path.GetFileName(file)))throw new InvalidDataException("June reader unavailable");
+            !CareerMap.ValidLocalName(Path.GetFileName(file)))throw new InvalidDataException("June reader unavailable");
         var save=SaveSummary.Load(file,out var id);
         if (save.Date!=day || id!=identity || save.Club!=employer)
             throw new InvalidDataException("Wrong save, date or job");
@@ -54,7 +57,7 @@ internal sealed class ReviewRun : IDisposable {
         start.ArgumentList.Add(day.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture));
         start.ArgumentList.Add(folder);
         start.ArgumentList.Add(Hash);
-        if (youth)start.ArgumentList.Add(spring?"--spring":"--youth");
+        if (youth)start.ArgumentList.Add(summer?"--summer":spring?"--spring":"--youth");
         process=Process.Start(start)??throw new InvalidOperationException("Could not start YILReview");
         readerError=process.StandardError.ReadToEndAsync();
     }
@@ -99,7 +102,7 @@ internal sealed class ReviewRun : IDisposable {
         return IntakeObservation.Read(folder,Day,Hash,snap);
     }
     internal IntakeRatings Technical()=>IntakeRatings.Read(Observation(),folder,Hash);
-    internal YouthSnapshot Youth()=>YouthSnapshot.Read(folder,Day,Hash);
+    internal YouthSnapshot Youth()=>YouthSnapshot.Read(folder,Day,Hash,allowPartial:summer);
     // Only the registered career's own validated observations are eligible.
     // The marker is written after the companion and calendar checks, never
     // inferred from a similar filename in another user's games directory.

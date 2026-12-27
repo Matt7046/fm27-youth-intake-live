@@ -106,12 +106,12 @@ public sealed partial class Plugin {
             bool Safe()=>!holiday && holidayEnabled && !blocked && !checkRecovery && trip==null &&
                 job!=Job.Country && (selected is null or <0) && day==today && liveHuman==human &&
                 sessionId==session && schools.Count==Academy.All.Length && JulyIdle() &&
-                (career ? CareerMap.ValidName(approved) && CareerContext() :
+                (career ? CareerContext() :
                  trial && (Cycle.MatchesFile("TEST VACANZA 30 GIUGNO.fm",approved) ||
                  Cycle.MatchesFile("TEST VACANZA INVERNO.fm",approved)));
             if (!Safe()) { Warn("JULY unemployed outside the idle local trial. No change.");return; }
             if (plan.Length==0) return;
-            int reassigned=db.ApplyJuly(today,schools,plan,Safe,career && CareerMap.ValidName(approved));
+            int reassigned=db.ApplyJuly(today,schools,plan,Safe,career);
             Log.LogInfo($"JULY idle roster update verified {plan.Length} players, {reassigned} resized squad lists. No FM requests.");
             commands.AddRange(plan);
             foreach(var move in plan) {

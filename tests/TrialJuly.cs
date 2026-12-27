@@ -11,6 +11,25 @@ static class TrialJuly {
         }).ToArray();
         var savedReference=new JulyReference("A3745D28017980C0",1135,new(2027,7,10),new(2027,6,30),
             seasonFamilies,Enumerable.Range(1,3000).ToArray(),Enumerable.Range(1,2000).ToDictionary(id=>id,_=>110));
+        var inter=Academy.All.Single(a=>a.Parent==1135);
+        var milan=Academy.All.Single(a=>a.Parent==1099);
+        ok(!IntakeRouting.RoutesIntake(inter,inter.Parent,inter.Parent) &&
+           new[]{inter.U18,inter.U20,inter.U23}.All(team=>IntakeRouting.RoutesIntake(inter,inter.Parent,team)) &&
+           !IntakeRouting.RoutesIntake(inter,inter.Parent,milan.U18) &&
+           IntakeRouting.RoutesIntake(milan,inter.Parent,inter.U20),
+           "senior manager retains the intake while youth roles and CPU clubs route to U18");
+        ok(CareerMap.SameEmployer(inter.U18,inter.U20) &&
+           CareerMap.SameEmployer(inter.U20,inter.U23) &&
+           CareerMap.SameEmployer(inter.U23,inter.Parent) &&
+           !CareerMap.SameEmployer(inter.U18,milan.U18) &&
+           !CareerMap.SameEmployer(inter.U20,-1),
+           "same parent across affiliate jobs without inheriting another club or unemployment");
+        var partial=savedReference with {Families=seasonFamilies.Skip(1).Take(40).ToArray(),Partial=true};
+        ok(partial.Matches(partial.Career,inter.U20,new(2027,7,20),new(2027,7,30)) &&
+           !(partial with {Partial=false}).Matches(partial.Career,inter.U20,new(2027,7,20),new(2027,7,30)) &&
+           !(partial with {Families=seasonFamilies.Take(40).ToArray()}).Matches(
+               partial.Career,inter.U20,new(2027,7,20),new(2027,7,30)),
+           "explicit partial reference survives an affiliate job switch and excludes unverified Serie C");
         var referencePath=Path.Combine(Path.GetTempPath(),"yil-reference-"+Guid.NewGuid().ToString("N")+".json");
         try {
             savedReference.Write(referencePath);

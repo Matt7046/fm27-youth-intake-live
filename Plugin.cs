@@ -9,7 +9,7 @@ using Flags=FM.UI.ContinueManagerModule.ContinueFlowFlags;
 
 namespace ColorsDev.FM27.YouthIntakeLive;
 
-[BepInPlugin(Id,"Youth Intake Live","0.18.0")]
+[BepInPlugin(Id,"Youth Intake Live","0.18.1")]
 public sealed partial class Plugin : BasePlugin
 {
     const string Id="tech.colorsdev.fm27.youth-intake-live";
@@ -162,8 +162,11 @@ public sealed partial class Plugin : BasePlugin
             }
             SaveRotation? rotation=File.Exists(CareersFile)
                 ? SaveRotation.Resolve(File.ReadLines(CareersFile).Take(128),names,Games) : null;
+            rotation ??= ResolveSavedBranch(names);
             if (matches.Count+(rotation.HasValue?1:0)!=1) {
-                p.Log.LogInfo("Unrecognised or ambiguous save. Monitor only."); return;
+                if (matches.Count==0 && !rotation.HasValue && __0!=null)p.OfferLoadedSave(__0);
+                if (p.offer==null)p.Log.LogInfo("Unrecognised or ambiguous save. Monitor only.");
+                return;
             }
             var (file,pilot)=rotation is {} slot ? (slot.Registered,false) : matches.Single();
             var info=rotation?.ReadSummary(Games) ?? SaveSummary.Load(Path.Combine(Games,file));
@@ -260,17 +263,25 @@ public sealed partial class Plugin : BasePlugin
                 bool pilot=p.pendingTrial;
                 var rotation=p.pendingRotation;
                 var start=p.initial;
+                var loadedOffer=p.offer is {Loaded:true}?p.offer:null;
                 p.Forget(id);
+                if (loadedOffer!=null) {
+                    p.offer=loadedOffer;
+                    p.lastSetupSource=loadedOffer.File;
+                    p.offered=true;
+                }
                 p.pending=requested;
                 p.pendingTrial=pilot;
                 p.pendingRotation=rotation;
                 p.initial=start;
             } else if (id.StartsWith("MainMenuScreen")) p.Forget(id);
+            else p.statusPanel=__0;
         } catch(Exception e) { p.Warn(e.Message); }
     }
     void Forget(string why) {
         ClearEarlyOrderLab();
         ClearSingleIntake();
+        ClearStatusButton();
         ReleaseRestorationCard("career changed");
         processingCardPanel=null;
         ResetOffer(why);
@@ -360,6 +371,7 @@ public sealed partial class Plugin : BasePlugin
     }
     static void Frame() {
         if (plugin is not {} p || p.inTick) return;
+        p.UpdateStatusButton();
         p.ExpireRestorationCard();
         if(p.offer!=null) {
             bool accepted=p.offer.Accepted;
@@ -395,6 +407,16 @@ public sealed partial class Plugin : BasePlugin
             finally { p.UpdateReload(); p.inTick=false; }
             if(p.season.Career==null || p.blocked) return;
         }
+        if(p.savedBranch!=null) {
+            try {p.CompleteSavedBranch();}
+            catch(Exception e) {
+                p.savedBranch=null;
+                p.juneSession=false;
+                p.saveAsUnverified=true;
+                p.Warn("CAREER could not keep YIL active after Save As. "+e.Message);
+            }
+        }
+        if(p.career && (p.saveAsUnverified || p.careerPaused || p.savedBranch!=null))return;
         if (p.ProcessingProbe) {
             p.TraceProcessing("frame", p.control);
             return;

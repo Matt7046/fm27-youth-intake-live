@@ -5,11 +5,13 @@ internal sealed class CareerMap {
     internal const string Prefix="YIL - ";
     readonly Dictionary<int,int> teams;
     internal Family[] Families {get;}
-    internal static bool ValidName(string name) =>
-        name.StartsWith(Prefix,StringComparison.OrdinalIgnoreCase) && name.Length<=150 &&
-        name.EndsWith(".fm",StringComparison.OrdinalIgnoreCase) && name.Length>Prefix.Length+3 &&
-        !string.IsNullOrWhiteSpace(name[Prefix.Length..^3]) &&
-        name.IndexOfAny(Path.GetInvalidFileNameChars())<0 && !name.Contains('/') && !name.Contains('\\');
+    internal static bool ValidName(string name) => ValidLocalName(name) &&
+        name.StartsWith(Prefix,StringComparison.OrdinalIgnoreCase) && name.Length>Prefix.Length+3 &&
+        !string.IsNullOrWhiteSpace(name[Prefix.Length..^3]);
+    internal static bool ValidLocalName(string name) => name.Length is >3 and <=150 &&
+        name.EndsWith(".fm",StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(name[..^3]) &&
+        name.Trim()==name && name.IndexOfAny(Path.GetInvalidFileNameChars())<0 &&
+        !name.Contains('/') && !name.Contains('\\') && !name.Contains(':');
     internal static (int Club,int Team)? Outside(SaveSummary summary,int? team) {
         int club=summary.Club;
         if (club<=0 || team is not >0 || Academy.All.Any(a=>a.Parent==club || a.U23==club ||
@@ -41,6 +43,9 @@ internal sealed class CareerMap {
         if (Families.Any(f=>f.Row<0) || Families.Select(f=>f.Row).Distinct().Count()!=Family.All.Length)
             throw new InvalidDataException("Ambiguous club index");
     }
+
+    internal static bool SameEmployer(int saved,int other) =>
+        saved==other || Academy.All.Any(a=>JuneReview.InScope(a,saved) && JuneReview.InScope(a,other));
 
     internal bool Matches(SaveSummary summary,int? team) =>
         summary.Unemployed ? team is null or <0 : teams.TryGetValue(summary.Club,out int known) && team==known;

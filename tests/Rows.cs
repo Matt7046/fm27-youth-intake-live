@@ -28,6 +28,10 @@ internal static class Rows
         expect(SaveRotation.Resolve(new[]{two},new[]{two},root)==new SaveRotation(two,two,1) &&
             SaveRotation.Resolve(new[]{two},new[]{"YIL - Inter 2028 (v02) (v03).fm"},root)==null,
             "legacy registration is exact");
+        const string branch="Inter Under 18.fm", branchSlot="Inter Under 18 (v02).fm";
+        expect(SaveRotation.Resolve(new[]{branch},new[]{branch},root)==null &&
+            SaveRotation.Resolve(new[]{branch},new[]{branchSlot},root,localAliases:true)==new SaveRotation(branch,branchSlot,2),
+            "only a separate Save As registration accepts a normal filename and its rotation");
         var schools=new Dictionary<int,ClubLists.School>();
         int index=80001;
         foreach(var a in Academy.All) {

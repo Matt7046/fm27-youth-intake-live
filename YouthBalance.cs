@@ -18,8 +18,10 @@ internal sealed record YouthMove(YouthPlayer Player, int Destination, bool Keepe
 internal enum KeeperStatus { Covered, Recoverable, Protected, Missing, Uncertain }
 internal sealed record YouthPlan(YouthFamily Family, YouthMove[] Moves, KeeperStatus Status,
     int Overage, int IntakeYear);
-internal sealed record YouthSnapshot(Dictionary<int,YouthFamily> Families, YouthPlayer[] Players) {
+internal sealed record YouthSnapshot(Dictionary<int,YouthFamily> Families, YouthPlayer[] Players,bool Partial=false) {
     internal void CheckCalendar(Dictionary<int,Academy> scope) {
+        if (Partial && !scope.Values.Where(a=>a.U18>0).Select(a=>a.Parent).ToHashSet().SetEquals(Families.Keys))
+            throw new InvalidDataException("Incomplete Under 18 Serie A/B membership");
         foreach(var f in Families.Values) {
             var a=f.Club;
             bool matched=scope.TryGetValue(a.Parent,out var first);
@@ -31,14 +33,15 @@ internal sealed record YouthSnapshot(Dictionary<int,YouthFamily> Families, Youth
     }
     static DateTime Date(int value) => value==0 ? default : DateTime.ParseExact(
         value.ToString(CultureInfo.InvariantCulture),"yyyyMMdd",CultureInfo.InvariantCulture);
-    internal static YouthSnapshot Read(string folder, DateTime day, string hash) {
+    internal static YouthSnapshot Read(string folder, DateTime day, string hash,bool allowPartial=false) {
         string path=Path.Combine(folder,"youth.tsv"), check=Path.Combine(folder,"youth.sha");
         if (!ReviewRun.Regular(path) || new FileInfo(path).Length>3000000 ||
             !ReviewRun.Regular(check) || new FileInfo(check).Length!=64 ||
             ReviewRun.Digest(path)!=File.ReadAllText(check))
             throw new InvalidDataException("Missing or incomplete youth snapshot");
         var lines=File.ReadAllLines(path);
-        if (lines.Length<3 || lines[0]!=$"YIR96\t{day:yyyyMMdd}\t{hash}" ||
+        bool partial=allowPartial && lines.Length>=3 && lines[0]==$"YIR96-AB\t{day:yyyyMMdd}\t{hash}";
+        if (lines.Length<3 || !partial && lines[0]!=$"YIR96\t{day:yyyyMMdd}\t{hash}" ||
             hash.Length!=64 || !hash.All(Uri.IsHexDigit)) throw new InvalidDataException("Wrong youth snapshot");
         var families=new Dictionary<int,YouthFamily>();
         var players=new List<YouthPlayer>();
@@ -68,10 +71,14 @@ internal sealed record YouthSnapshot(Dictionary<int,YouthFamily> Families, Youth
                 players.Add(new(x[0],x[1],x[2],Date(x[3]),Date(x[4]),Date(x[5]),x[6],x[7]==1));
             } else throw new InvalidDataException("Unexpected youth record");
         }
-        if (families.Count is <92 or >101 || players.Count is <1000 or >30000 ||
-            lines[^1]!=$"END\t{families.Count}\t{players.Count}" || !families.ContainsKey(YouthBalance.SanMarinoAcademy))
+        if (!ValidCoverage(families.Count,families.ContainsKey(YouthBalance.SanMarinoAcademy),partial) ||
+            players.Count is <1000 or >30000 || lines[^1]!=$"END\t{families.Count}\t{players.Count}")
             throw new InvalidDataException("Incomplete youth groups");
-        return new(families,players.ToArray());
+        return new(families,players.ToArray(),partial);
+    }
+
+    internal static bool ValidCoverage(int count,bool includesAcademy,bool partial) {
+        return partial ? count is >=36 and <=40 && !includesAcademy : count is >=92 and <=101 && includesAcademy;
     }
 }
 

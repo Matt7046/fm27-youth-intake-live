@@ -20,7 +20,7 @@ def mature_player_distribution(checks):
                         for name in independent))
 
 
-def extract(path,day,teams,*,review=False,youth_folder=None):
+def extract(path,day,teams,*,review=False,youth_folder=None,allow_partial_youth=False):
     start=day.year if day.month>=7 else day.year-1
     digest=get_hash(path)
     with warnings.catch_warnings(record=True)as problems,fmsave.open(path)as game:
@@ -79,11 +79,14 @@ def extract(path,day,teams,*,review=False,youth_folder=None):
         # An unsupported U18 calendar must not expand the June scope.
         if review and youth_folder is not None:
             try:
-                from youth_snapshot import snapshot, store_snapshot, store_intake, store_ratings
+                from youth_snapshot import C_GROUPS, snapshot, store_snapshot, store_intake, store_ratings
+                partial = allow_partial_youth and not any(
+                    c.database_id in C_GROUPS for c in game.competitions())
                 youth_levels={}
                 ratings={} if 3 <= day.month <= 5 else None
-                youth=snapshot(game,start,scope,sides,clubs,u23,stable,levels=youth_levels,ratings=ratings)
-                store_snapshot(youth_folder,day,digest,youth)
+                youth=snapshot(game,start,scope,sides,clubs,u23,stable,levels=youth_levels,ratings=ratings,
+                               include_serie_c=not partial)
+                store_snapshot(youth_folder,day,digest,youth,partial=partial)
                 store_intake(youth_folder,day,digest,ids,youth_levels,youth[1])
                 if ratings is not None:
                     store_ratings(youth_folder,day,digest,ratings,youth[1])

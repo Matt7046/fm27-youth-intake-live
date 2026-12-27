@@ -34,15 +34,16 @@ public sealed partial class Plugin {
         noticeTime=0;
     }
 
-    // Only FM's own modal handles OK. Never send a continue event, change
-    // the date, persist an inbox item or react to another dialog's buttons.
+    bool HoldReloadContinue()=>reload is {Pending:true} && CanVerifyCareer();
+
+    bool HoldReloadOk()=>HoldReloadContinue() && DialogManager.Instance is {} dm &&
+        dm.IsDialogVisible(ReloadId) && dm.m_currentDialog.Value.Type==ReloadId;
+
+    // Let verification resume when FM next returns to idle. The dialog's
+    // display timeout has no bearing on whether a valid career can activate.
     void UpdateReload() {
         if(reload is not { Started:true } check)return;
         long now=Environment.TickCount64;
-        if(check.Expired(now)) {
-            blocked=true;
-            Warn("CAREER inactive. Reload did not settle.");
-        }
         if(blocked)check.Finish(false,0,0,false);
         try {
             if(noticeUnavailable) {
@@ -56,6 +57,7 @@ public sealed partial class Plugin {
                 return;
             }
             if(!noticeSent) {
+                if(check.Pending && (!CanVerifyCareer() || !Idle()))return;
                 if(dm.m_isDialogVisible || dm.m_isPanelOpening || dm.m_isPanelOpen) {
                     if(check.Result!=null && noticeTime!=0 && now-noticeTime>ReloadCheck.LimitMs)ClearReload();
                     else if(noticeTime==0)noticeTime=now;
@@ -76,18 +78,20 @@ public sealed partial class Plugin {
                 if(!noticeSeen)Log.LogInfo("RELOAD native dialog open.");
                 noticeSeen=true;
                 if(noticeUpdated)return;
-                if(check.Result==null) {
-                    if(ui.m_primaryButton is {} button && button.enabledSelf)button.SetEnabled(false);
+                if(check.Result is not {} result) {
+                    var enabled=!HoldReloadContinue();
+                    if(ui.m_primaryButton is {} button && button.enabledSelf!=enabled)
+                        button.SetEnabled(enabled);
                     return;
                 }
                 ui.m_primaryButton?.SetEnabled(true);
-                if(ReplaceStatus(ui.m_dialogRoot,check.Result)) {
+                if(ReplaceStatus(ui.m_dialogRoot,result)) {
                     noticeUpdated=true;
-                    Log.LogInfo("RELOAD dialog updated. "+check.Result);
+                    Log.LogInfo("RELOAD dialog updated. "+result);
                 } else if(now-noticeTime>ReloadCheck.LimitMs) {
                     // A skin with a different tree can still display the final status.
                     dm.CloseDialog(ReloadId);
-                    ui.CreateOkDialog(ReloadId,"Youth Intake Live",check.Result,
+                    ui.CreateOkDialog(ReloadId,"Youth Intake Live",result,
                         new Il2CppSystem.Nullable<DoNotShowAgainDialogID>());
                     noticeUpdated=true;
                 }

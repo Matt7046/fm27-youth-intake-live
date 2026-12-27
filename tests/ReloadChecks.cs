@@ -14,6 +14,19 @@ internal static class ReloadChecks {
             expect(!FirstSave.MatchesJob(resigned,Job.Club,true,102,true),"live team contradicts resignation");
             expect(!FirstSave.MatchesJob(resigned,Job.Country,true,null,true),"national job cannot activate as unemployed");
             FirstSave? Candidate(params string[] args)=>FirstSave.Resolve(temp,args);
+            var backup=Path.Combine(temp,"last save overwrite backup.fm");
+            File.WriteAllText(backup,"test source");
+            var registrations=Path.Combine(temp,"loaded-registry");
+            var fork=FirstSave.FromLoaded(temp,"last save overwrite backup",".fm","",registrations)!;
+            File.WriteAllLines(registrations,new[]{"YIL - Backup FM (v02).fm"});
+            var second=FirstSave.FromLoaded(temp,backup,".fm",temp,registrations);
+            expect(fork.Source==backup && fork.Name=="YIL - Backup FM.fm" &&
+                   !fork.Unused(registrations) && second?.Name=="YIL - Backup FM 2.fm",
+                "FM backup gets a distinct YIL base name and never reuses a reserved rotation");
+            expect(FirstSave.FromLoaded(temp,"last save overwrite backup",".fm","cloud",registrations)==null &&
+                   FirstSave.FromLoaded(temp,"../last save overwrite backup",".fm","",registrations)==null &&
+                   FirstSave.FromLoaded(temp,"YIL - Backup FM",".fm","",registrations)==null,
+                "load offers only for an unregistered local original");
             var file=Candidate("L'anno 1 & 2.fm")!;
             expect(FirstSave.FromTitle(temp,"L'anno 1 & 2","","")==file,"First save uses the title before FM creates the file");
             foreach(string title in new[]{"","../escape","A.fm","YIL - existing","A (v02)","A (v03)","A."," A"})
@@ -48,7 +61,7 @@ internal static class ReloadChecks {
         expect(gate.Due(13601,true) && gate.Reading,"Reload exactly one verification");
         expect(!gate.Due(13602,true) && !gate.Due(14900,true),"Reload cannot re-enter");
         gate.Finish(true,37,78,true);
-        expect(gate.Result!.Contains("37") && gate.Result.Contains("78") && !gate.Expired(21000),
+        expect(gate.Result!.Contains("37") && gate.Result.Contains("78") && !gate.Pending,
             "Reload success before OK, no expiry while waiting for OK");
         expect(!gate.Due(30000,true) && !gate.Due(31000,false) && !gate.Due(40000,true),
             "OK and Continue never run the scan again");
@@ -66,9 +79,12 @@ internal static class ReloadChecks {
         var slow=new ReloadCheck();
         slow.Due(0,true);
         slow.Due(100,false);
-        expect(slow.Expired(ReloadCheck.LimitMs) && !slow.Due(ReloadCheck.LimitMs+1,true),"Busy timeout");
+        expect(!slow.Due(45000,false) && slow.Pending && !slow.Reading,
+            "An interruption in FM processing does not permanently deactivate YIL");
+        expect(!slow.Due(45001,true) && !slow.Due(46800,true) && slow.Due(46801,true),
+            "Reload retries once the next idle interval is stable");
         slow.Finish(true,37,78,true);
-        expect(slow.Result==ReloadCheck.Failed,"No positive notice without verification");
+        expect(slow.Result!.Contains("37") && !slow.Pending,"Delayed verification still activates the career");
         var next=ReloadCheck.ForLoad(true,false)!;
         expect(!ReferenceEquals(next,gate) && !next.Started && next.Result==null,"Reload has its own dialog");
         next.Due(0,true);

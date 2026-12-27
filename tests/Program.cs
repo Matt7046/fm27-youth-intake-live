@@ -1,7 +1,7 @@
 using ColorsDev.FM27.YouthIntakeLive;
-if(args.Length==4 && args[0]=="--spring-reader") {
+if(args.Length==4 && args[0] is "--spring-reader" or "--summer-reader") {
     var save=SaveSummary.Load(args[1],out var identity);
-    using var check=new ReviewRun(args[2],ReviewRun.Digest(args[2]),args[3],args[1],save.Date,identity,save.Club,true,true);
+    using var check=new ReviewRun(args[2],ReviewRun.Digest(args[2]),args[3],args[1],save.Date,identity,save.Club,true,true,summer:args[0]=="--summer-reader");
     if(!check.WaitForResult(90000))throw new Exception("Reader timeout");
     var snapshot=check.Spring();
     bool blocked=false;
@@ -361,6 +361,13 @@ Confirm(IntakeRouting.VerifiedYouthSource(routingInter,routingYouth with {Curren
     "only a newly verified U23 player can enter the intake route");
 var seniorProspect=routingCohort[0];
 var refiledProspect=seniorProspect with {Current=routingJuventus.U20};
+var seniorRequestDay=new DateTime(2035,8,2);
+Confirm(IntakeRouting.CanRequestSeniorIntake(routingJuventus,routingJuventus.U18,seniorRequestDay,
+        seniorProspect,seniorProspect with {Person=12345}) &&
+    !IntakeRouting.CanRequestSeniorIntake(routingJuventus,routingJuventus.Parent,seniorRequestDay,seniorProspect,seniorProspect) &&
+    !IntakeRouting.CanRequestSeniorIntake(routingJuventus,routingInter.U18,seniorRequestDay,seniorProspect,seniorProspect) &&
+    !IntakeRouting.CanRequestSeniorIntake(routingJuventus,routingJuventus.U18,seniorRequestDay,seniorProspect,refiledProspect),
+    "native move is restricted to the manager's own verified senior intake");
 Confirm(IntakeRouting.SameIntakeAfterSenior(routingJuventus,seniorProspect,refiledProspect) &&
     IntakeRouting.SameIntakeAfterSenior(routingJuventus,seniorProspect,refiledProspect with {Person=12345}) &&
     IntakeRouting.SameIntakeAfterSenior(routingJuventus,seniorProspect,refiledProspect with {Current=routingJuventus.U18}) &&

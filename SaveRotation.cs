@@ -7,7 +7,7 @@ internal readonly record struct SaveRotation(string Registered, string FileName,
     static readonly StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
 
     internal static IEnumerable<SaveRotation> Slots(string name) {
-        if (!CareerMap.ValidName(name)) yield break;
+        if (!CareerMap.ValidLocalName(name)) yield break;
         yield return new(name, name, 1);
         var stem = name[..^3];
         // Respect an explicitly registered legacy name but never add nested suffixes.
@@ -17,9 +17,11 @@ internal readonly record struct SaveRotation(string Registered, string FileName,
         yield return new(name, stem + " (v03).fm", 3);
     }
 
-    internal static SaveRotation? Resolve(IEnumerable<string> registry, IReadOnlyList<string> candidates, string games) {
+    internal static SaveRotation? Resolve(IEnumerable<string> registry, IReadOnlyList<string> candidates, string games,
+        bool localAliases=false) {
         SaveRotation? result = null;
         foreach (var name in registry) {
+            if (!localAliases && !CareerMap.ValidName(name.Trim())) continue;
             foreach (var slot in Slots(name.Trim())) {
                 bool found = false;
                 foreach (string candidate in candidates) {

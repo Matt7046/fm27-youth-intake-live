@@ -11,8 +11,8 @@ ACADEMY = 60021565
 SAMMARINESE_LEAGUE = 43032015
 
 
-def families(game, season, scope, sides, clubs, u23):
-    groups = calendar(game, season, C_GROUPS)
+def families(game, season, scope, sides, clubs, u23, *, include_serie_c=True):
+    groups = calendar(game, season, C_GROUPS) if include_serie_c else {}
     youth = {p: uid for d, _, uid, p in scope if d == 'U18'}
     third = {uid for d, _, uid, p in scope if d == 'C' and uid == p}
     expected = third | {ACADEMY}
@@ -24,17 +24,19 @@ def families(game, season, scope, sides, clubs, u23):
             raise ValueError('Ambiguous U18 C member')
         current.add(owner)
         youth[owner] = c.unique_id
-    if current != expected or len(current) != len(groups):
+    if include_serie_c and (current != expected or len(current) != len(groups)):
         raise ValueError('U18 C parents do not match Serie C and Academy')
     primavera = {p: uid for d, _, uid, p in scope if d in ('P1', 'P2')}
     selected = {c.unique_id: c for c in clubs.values() if c.unique_id in youth}
     if selected.keys() != youth.keys():
         raise ValueError('Unknown parent')
-    academy_first = selected[ACADEMY].teams[0].team_id
-    domestic = {c.id for c in game.competitions() if c.database_id == SAMMARINESE_LEAGUE}
-    academy_active = len(domestic) == 1 and any(
-        f.competition_id in domestic and f.season_start_year == season and f.date
-        and academy_first in (f.home_team_id, f.away_team_id) for f in game.fixtures())
+    academy_active = False
+    if include_serie_c:
+        academy_first = selected[ACADEMY].teams[0].team_id
+        domestic = {c.id for c in game.competitions() if c.database_id == SAMMARINESE_LEAGUE}
+        academy_active = len(domestic) == 1 and any(
+            f.competition_id in domestic and f.season_start_year == season and f.date
+            and academy_first in (f.home_team_id, f.away_team_id) for f in game.fixtures())
     rows, mapping = [], {}
     for parent, c in sorted(selected.items()):
         linked = {}
@@ -69,8 +71,8 @@ def datecode(value):
     return int(value.strftime('%Y%m%d')) if value else 0
 
 
-def snapshot(game, season, scope, sides, clubs, u23, stable, *, levels=None, ratings=None):
-    teams, mapping = families(game, season, scope, sides, clubs, u23)
+def snapshot(game, season, scope, sides, clubs, u23, stable, *, levels=None, ratings=None, include_serie_c=True):
+    teams, mapping = families(game, season, scope, sides, clubs, u23, include_serie_c=include_serie_c)
     people, counts = [], Counter()
     for p in game.players():
         counts[p.unique_id] += 1
@@ -96,9 +98,10 @@ def snapshot(game, season, scope, sides, clubs, u23, stable, *, levels=None, rat
     return teams, sorted(people)
 
 
-def store_snapshot(folder, day, digest, snapshot):
+def store_snapshot(folder, day, digest, snapshot, *, partial=False):
     teams, people = snapshot
-    lines = [f'YIR96\t{day:%Y%m%d}\t{digest.upper()}']
+    kind = 'YIR96-AB' if partial else 'YIR96'
+    lines = [f'{kind}\t{day:%Y%m%d}\t{digest.upper()}']
     for tag, rows in (('T', teams), ('P', people)):
         lines.extend(tag + '\t' + '\t'.join(map(str, r)) for r in rows)
     lines.append(f'END\t{len(teams)}\t{len(people)}')

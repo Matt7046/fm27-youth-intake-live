@@ -20,10 +20,15 @@ public sealed partial class Plugin {
     DateTime juneLoaded, juneSnapshotWritten;
     bool juneHooks;
     static void JuneSaveAs(SaveGameEvent __0) {
-        if(plugin is {} p && p.juneSession && __0!=null && __0.IsSaveAs) {
-            p.juneSession=false;
-            p.Warn("JUNE Save As. No more contract actions this session.");
-        }
+        if(plugin is not {} p || !p.juneSession || __0==null || !__0.IsSaveAs)return;
+        try {
+            var name=SavedBranchName(__0.SaveGameRecord);
+            if(name!=null && SaveRotation.Slots(p.approved).Any(slot=>Cycle.MatchesFile(slot.FileName,name)))
+                return;
+            p.CaptureSavedBranch(__0.SaveGameRecord);
+        } catch(Exception e) {p.Warn("CAREER Save As target unavailable. "+e.Message);}
+        p.juneSession=false;
+        p.saveAsUnverified=true;
     }
     bool juneSession,julyAcademyCalendar,calendarVerificationFailed;
     DateTime juneFinished;
@@ -34,6 +39,7 @@ public sealed partial class Plugin {
         pendingYouth=default; pendingFollow=default;
         returnWatch=null;
         juneSlot=null; juneSession=false; junePoll=0; juneFinished=default;
+        savedBranch=null; careerPaused=saveAsUnverified=false;
     }
     void ArmJune(SaveRotation? slot) {
         Cycle.Dynamic=slot is {} test && Cycle.DynamicName(test.Registered);
@@ -51,7 +57,8 @@ public sealed partial class Plugin {
             Cycle.JulyTrial |= julyAcademyCalendar;
             Log.LogInfo(julyAcademyCalendar ? $"CAREER database={calendar.ToUpperInvariant()} intake=July holidayCheck=30-July." :
                 "CAREER database uses the existing calendar.");
-            juneFolder=Path.Combine(Paths.ConfigPath,"YouthIntakeLive.June",ReviewRun.Family(loaded.Registered,juneId));
+            juneFolder=Path.Combine(Paths.ConfigPath,"YouthIntakeLive.June",ReviewRun.Family(loaded.Registered,juneId,localAlias:true));
+            careerPaused=File.Exists(CareerPauseFile);
             juneSnapshotWritten=File.GetLastWriteTimeUtc(file);
             juneLoaded=DateTime.UtcNow;
             juneSlot=loaded;
@@ -102,7 +109,7 @@ public sealed partial class Plugin {
             Log.LogInfo($"JUNE no dispatch for a stale save {saved.Date:yyyy-MM-dd} on {day:yyyy-MM-dd}.");
             return;
         }
-        if (saved.Club!=initial!.Club || season.Career==null || !season.Career.Matches(saved,selected) ||
+        if (!CareerMap.SameEmployer(saved.Club,initial!.Club) || season.Career==null || !season.Career.Matches(saved,selected) ||
             !JuneReview.VerifiedJob(saved,job,managerKnown,selected))
             throw new InvalidDataException("Manager does not match the saved game");
         var receipt=JuneReview.Receipt(juneFolder,day);
@@ -111,12 +118,13 @@ public sealed partial class Plugin {
         // while the read-only companion checks the snapshot for this date.
         if (replay==null)juneLoaded=written;
         Log.LogInfo($"JUNE reviewing FM save {day:yyyy-MM-dd} holiday={trip!=null} flags={control?.m_gameStateFlags}.");
-        using var review=new ReviewRun(ReaderPath,ReaderSHA,juneFolder,file,day,juneId,initial.Club,youth!=null,transientInput:julyAcademyCalendar && youth==null);
+        using var review=new ReviewRun(ReaderPath,ReaderSHA,juneFolder,file,day,juneId,saved.Club,youth!=null,
+            transientInput:julyAcademyCalendar && youth==null);
         if (!review.WaitForResult(90000))throw new InvalidDataException("Reader timed out");
         var rows=review.Result();
         var digest=review.Hash;
         var today=SaveSummary.Load(review.Source,out var id);
-        if (id!=juneId || today!=saved || today.Date!=day || today.Club!=initial.Club ||
+        if (id!=juneId || today!=saved || today.Date!=day ||
             File.GetLastWriteTimeUtc(file)!=written || !JuneContext())
             throw new InvalidDataException("Unverified current date or employer");
 
