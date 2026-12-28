@@ -165,6 +165,10 @@ internal static class Graduation {
         return PlanSeasonRollover(day,list,Academy.All.ToDictionary(a=>a.Parent),false);
     }
 
+    internal static bool AllowsRollover(Academy club,int protectedClub,int? managedTeam) =>
+        !JuneReview.InScope(club,protectedClub) ||
+        managedTeam is int uid && JuneReview.InScope(club,uid);
+
     internal static Promotion[] PlanCalendarPrimavera(DateTime day,IEnumerable<Registration> list,
         IReadOnlyDictionary<int,Academy> teams) => PlanSeasonRollover(day,list,teams,true);
 

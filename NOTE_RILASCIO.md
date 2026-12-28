@@ -1,3 +1,19 @@
+# Youth Intake Live 0.19
+
+## Italiano
+
+- Quando alleni la prima squadra, YIL promuove i giocatori fuori età dall’Under 18 all’Under 20 e dall’Under 20 all’Under 23. Se il club non ha un’Under 23, i fuori età dell’Under 20 passano in prima squadra. Le promozioni dall’Under 23 alla prima squadra restano a tua discrezione.
+- Una carriera YIL attivata da un backup di luglio può eseguire le promozioni anche se manca il riferimento pre-leva. Quel riferimento serve ancora per assegnare i nuovi tesserati e verificare i portieri.
+- Se durante il controllo le liste del tuo club non hanno spazio per completare le promozioni, YIL invia gli spostamenti a FM. Con **Continua**, FM elabora quelle richieste e YIL verifica l’arrivo dei giocatori.
+
+## English
+
+- As first-team manager, YIL moves over-age players from U18 to U20 and from U20 to U23. For clubs without a U23 side, over-age U20 players move to the first team. U23-to-first-team promotions stay under your control.
+- A YIL career activated from a July backup can process age-group promotions without a pre-intake reference. The reference is still required for new intake assignments and goalkeeper checks.
+- If your club’s squad lists lack space during the check, YIL submits those moves to FM. FM processes the requests on **Continue**, and YIL verifies the players reached the intended squad.
+
+---
+
 # Youth Intake Live 0.18.1
 
 ## Italiano

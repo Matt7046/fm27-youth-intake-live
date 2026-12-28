@@ -9,7 +9,7 @@ using Flags=FM.UI.ContinueManagerModule.ContinueFlowFlags;
 
 namespace ColorsDev.FM27.YouthIntakeLive;
 
-[BepInPlugin(Id,"Youth Intake Live","0.18.1")]
+[BepInPlugin(Id,"Youth Intake Live","0.19")]
 public sealed partial class Plugin : BasePlugin
 {
     const string Id="tech.colorsdev.fm27.youth-intake-live";

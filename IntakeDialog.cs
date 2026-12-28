@@ -14,16 +14,20 @@ public sealed partial class Plugin {
     long intakeShownAt;
     DateTime intakeSkipped;
 
-    void ShowSingleIntakeNotice(DateTime date, int promoted, int routed, int keepers) {
+    void ShowSingleIntakeNotice(DateTime date, int promoted, int routed, int keepers,bool ageOnly=false,int pending=0) {
         if (split!=null || trip!=null || restarting || !SingleIntakeSafe(date) ||
             DialogManager.Instance==null || FMDialogHandler.Instance is not {} ui) return;
         try {
+            var detail=ageOnly
+                ? $"Promozioni di categoria verificate: {promoted}." +
+                  (pending>0 ? $"\nAltre promozioni richieste a FM: {pending}." : "") +
+                  "\n\nPer verificare le nuove leve e i portieri serve il riferimento pre-leva."
+                : "Youth Intake Live ha completato il controllo estivo delle rose.\n\n" +
+                  $"Promozioni di categoria: {promoted}\n" +
+                  $"Giovani della leva spostati in Under 18: {routed}\n" +
+                  $"Giovani della leva convertiti in portieri: {keepers}";
             ui.CreateOkDialog(SingleIntakeNoticeId, "Gestione nuove leve",
-                "Youth Intake Live ha completato l’aggiornamento delle rose dei club gestiti dalla CPU.\n\n" +
-                $"Promozioni di categoria: {promoted}\n" +
-                $"Giovani della leva spostati in Under 18: {routed}\n" +
-                $"Giovani della leva convertiti in portieri: {keepers}\n\n" +
-                "Premi OK per tornare alla partita.",
+                detail+"\n\nPremi OK per tornare alla partita.",
                 new Il2CppSystem.Nullable<DoNotShowAgainDialogID>());
             Log.LogInfo($"INTAKE completion notice requested {date:yyyy-MM-dd}.");
         } catch (Exception e) {

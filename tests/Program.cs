@@ -391,6 +391,18 @@ Confirm(!IntakeRouting.VerifiedCohort(routingCohort.Take(4).ToArray()) &&
     "small and mixed-date intake cohorts are deferred independently");
 Confirm(Graduation.Plan(july,batch).Length==4 && Graduation.Plan(july,new[]{four}).Single().Destination==roma.Parent,
     "without U23 an over-age U20 goes to the first team");
+var summerRollover=new DateTime(2027,7,30);
+var interSeniorPlan=Graduation.PlanSeasonRollover(summerRollover,
+    new[]{one,two,two with {Person=76547,Unique=793,Current=youth.U23}}
+        .Where(_=>Graduation.AllowsRollover(youth,youth.Parent,youth.Parent)));
+Confirm(interSeniorPlan.SequenceEqual(new[]{new Promotion(one,youth.U20),new Promotion(two,youth.U23)}) &&
+    !IntakeRouting.RoutesIntake(youth,youth.Parent,youth.Parent),
+    "Inter senior manager gets both age-based youth moves and retains U23 and intake decisions");
+Confirm(Graduation.AllowsRollover(roma,roma.Parent,roma.Parent) &&
+    Graduation.PlanSeasonRollover(summerRollover,new[]{four}).Single().Destination==roma.Parent &&
+    !Graduation.AllowsRollover(roma,roma.Parent,null) &&
+    !Graduation.AllowsRollover(roma,roma.Parent,youth.Parent),
+    "senior manager without a U23 gets the over-age U20 move only with a verified job");
 Confirm(Graduation.Plan(july.AddDays(-1),batch).Length==0 && Graduation.Plan(july.AddDays(1),batch).Length==0,"July 2 only");
 Confirm(Graduation.Plan(july,new[]{one}).Single().Destination==youth.U20,"December Allievi");
 Confirm(Graduation.Plan(july,new[]{two}).Single().Destination==youth.U23,"December Primavera");

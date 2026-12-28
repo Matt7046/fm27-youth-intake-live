@@ -5,6 +5,10 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 public sealed partial class Plugin
 {
     private int singleIntakeAttemptYear;
+    private int ageOnlyAttemptYear;
+    private Promotion[] pendingManagedAgeMoves=Array.Empty<Promotion>();
+    private DateTime managedAgeMoveDay;
+    private long nextManagedAgeCheck;
     private DateTime singleIntakeComplete;
     private string? singleIntakeLastWaiting;
     private Registration[] deferredSeniorIntake=Array.Empty<Registration>();
@@ -42,6 +46,10 @@ public sealed partial class Plugin
     private void ClearSingleIntake()
     {
         singleIntakeAttemptYear = 0;
+        ageOnlyAttemptYear = 0;
+        pendingManagedAgeMoves=Array.Empty<Promotion>();
+        managedAgeMoveDay=default;
+        nextManagedAgeCheck=0;
         singleIntakeComplete = default;
         singleIntakeLastWaiting = null;
         deferredSeniorIntake=Array.Empty<Registration>();
@@ -79,6 +87,7 @@ public sealed partial class Plugin
             !SingleIntakeSafe(day) || db is not { } reader || cachedSchools is not { } schools)
             return;
         var date = day;
+        VerifyManagedAgeMoves(date,reader,schools);
         if (!IntakeRouting.IsDue(date,singleIntakeAttemptYear)) {
             LoadDeferredIntake(date);
             if (deferredSeniorIntake.Length>0)
@@ -87,6 +96,7 @@ public sealed partial class Plugin
         }
         if (singleKeeperReference?.Day.Year != date.Year || singleKeeperSchools == null || singleKeeperReference.Known.Count==0) {
             WaitSingleIntake(date,"verified pre-intake goalkeeper reference missing");
+            ApplyAgeMovesWithoutIntakeReference(date,reader,schools);
             return;
         }
         if (WaitingForJulyCalendar) {
@@ -168,9 +178,7 @@ public sealed partial class Plugin
         var intake = verified.Where(row => row.Current != families[row.Parent].A.U18)
             .Select(row => new Promotion(row, families[row.Parent].A.U18)).ToArray();
         int alreadyUnder18 = verified.Count - intake.Length;
-        var promotions=Graduation.PlanSeasonRollover(date,
-            before.Where(row=>row.Parent!=protect ||
-                IntakeRouting.ControlsAffiliate(schools[protect].A,managedClub)));
+        var promotions=PlanAgeMoves(date,verifiedSchools,before,protect,managedClub);
         var moves = promotions.Concat(intake).ToArray();
         singleIntakeAttemptYear = date.Year;
         if (moves.Select(move => move.Player.Unique).Distinct().Count() != moves.Length)
@@ -216,6 +224,91 @@ public sealed partial class Plugin
         {
             Warn("INTAKE combined stopped. " + error.Message);
         }
+    }
+
+    private static Promotion[] PlanAgeMoves(DateTime date,Dictionary<int,ClubLists.School> schools,
+        Registration[] before,int protect,int? managedClub) =>
+        Graduation.PlanSeasonRollover(date,
+            before.Where(row=>Graduation.AllowsRollover(schools[row.Parent].A,protect,managedClub)));
+
+    // The verified live registration and birth date are enough to graduate
+    // existing players. The pre-intake snapshot is only needed to identify the
+    // new cohort and review its goalkeeper coverage.
+    private void ApplyAgeMovesWithoutIntakeReference(DateTime date,ClubLists reader,
+        Dictionary<int,ClubLists.School> schools) {
+        if(ageOnlyAttemptYear==date.Year || IntakeProtectedClub(schools) is not {} protect)return;
+        ageOnlyAttemptYear=date.Year;
+        var before=schools.Values.SelectMany(reader.Members).OrderBy(row=>row.Person).ToArray();
+        var moves=PlanAgeMoves(date,schools,before,protect,ManagedIntakeTeam(schools,protect));
+        var ready=new List<Promotion>();
+        foreach(var move in moves) {
+            var school=schools[move.Player.Parent];
+            var reason=reader.MissingYouthTarget(school,move.Destination);
+            if(reason=="")reason=reader.MissingYouthAssignment(school,move.Player);
+            if(reason=="")ready.Add(move);
+            else Warn($"INTAKE age move held date={date:yyyy-MM-dd} parent={move.Player.Parent} " +
+                $"uid={move.Player.Unique} reason={reason}.");
+        }
+        Promotion[] constrained=Array.Empty<Promotion>();
+        ClubLists.FitYouth(ready,
+            batch=>reader.ApplyVerifiedRoster(schools,batch,()=>SingleIntakeSafe(date),
+                true,before,false,allowOtherYouthBuffers:true),
+            (parent,reason)=> {
+                Warn($"INTAKE age moves held date={date:yyyy-MM-dd} parent={parent}. {reason}");
+                if(parent==protect)constrained=moves.Where(move=>move.Player.Parent==parent).ToArray();
+            });
+        Log.LogInfo($"INTAKE age moves without pre-intake reference date={date:yyyy-MM-dd}: " +
+            $"verified={ready.Count}/{moves.Length}. Contracts unchanged.");
+        foreach(var move in ready)
+            Log.LogInfo($"INTAKE age move date={date:yyyy-MM-dd} uid={move.Player.Unique} " +
+                $"from={move.Player.Current} to={move.Destination}.");
+        if(constrained.Length>0)RequestManagedAgeMoves(date,reader,schools,protect,constrained);
+        if(ready.Count>0 || pendingManagedAgeMoves.Length>0)
+            ShowSingleIntakeNotice(date,ready.Count,0,0,ageOnly:true,pending:pendingManagedAgeMoves.Length);
+    }
+
+    private void RequestManagedAgeMoves(DateTime date,ClubLists reader,
+        Dictionary<int,ClubLists.School> schools,int parent,Promotion[] constrained) {
+        if(parent<=0 || ManagedIntakeTeam(schools,parent)!=parent ||
+           channel==null || liveHuman is not int actor || sessionId is not int session)return;
+        var school=schools[parent];
+        var club=school.A;
+        var sides=new[]{club.Parent,club.U23,club.U20,club.U18}
+            .Where(uid=>uid>0).Select(uid=>school.Sides[uid].Id).ToArray();
+        var live=reader.Members(school).ToLookup(row=>row.Unique);
+        var action=Reference(session);
+        var sent=new List<Promotion>();
+        foreach(var move in constrained) {
+            if(!SingleIntakeSafe(date) || liveHuman!=actor || sessionId!=session ||
+               ManagedIntakeTeam(schools,parent)!=parent)break;
+            var old=move.Player;
+            int source=school.Sides[old.Current].Id,target=school.Sides[move.Destination].Id;
+            if(live[old.Unique].Take(2).ToArray() is not [var current] || current!=old ||
+               !JulyRun.ValidRoute(actor,current.Person,sides,source,target))continue;
+            channel.SendEvent((uint)InteropEventIDs.EventFmxDoAction,action,
+                BuildAffiliateRequest(actor,current.Person,sides,source,target));
+            sent.Add(move);
+            Log.LogInfo($"INTAKE FM age move requested date={date:yyyy-MM-dd} uid={old.Unique} from={old.Current} to={move.Destination}.");
+        }
+        pendingManagedAgeMoves=sent.ToArray();
+        managedAgeMoveDay=date;
+    }
+
+    private void VerifyManagedAgeMoves(DateTime date,ClubLists reader,Dictionary<int,ClubLists.School> schools) {
+        if(pendingManagedAgeMoves.Length==0)return;
+        var now=Environment.TickCount64;
+        if(now<nextManagedAgeCheck)return;
+        nextManagedAgeCheck=now+1200;
+        int parent=pendingManagedAgeMoves[0].Player.Parent;
+        if(IntakeProtectedClub(schools)!=parent || ManagedIntakeTeam(schools,parent)!=parent) {
+            pendingManagedAgeMoves=Array.Empty<Promotion>();
+            return;
+        }
+        var (arrived,origin)=JulyRun.Observe(pendingManagedAgeMoves,reader.Members(schools[parent]).ToArray());
+        if(arrived!=pendingManagedAgeMoves.Length && date==managedAgeMoveDay)return;
+        Log.LogInfo($"INTAKE FM age moves observed date={date:yyyy-MM-dd} parent={parent} " +
+            $"arrived={arrived}/{pendingManagedAgeMoves.Length} origin={origin}.");
+        pendingManagedAgeMoves=Array.Empty<Promotion>();
     }
 
     // Let FM create the missing youth assignment through its normal squad
@@ -291,7 +384,8 @@ public sealed partial class Plugin
         if (singleKeeperSeasonCalendar is not {} calendar || singleKeeperSchools==null)return;
         var schools=singleKeeperSchools.Where(p=>!standard.ContainsKey(p.Key) &&
             calendar.Snapshot.Families[p.Key].Primavera &&
-            p.Key!=YouthBalance.SanMarinoAcademy && !JuneReview.InScope(p.Value.A,protect))
+            p.Key!=YouthBalance.SanMarinoAcademy && Graduation.AllowsRollover(
+                p.Value.A,protect,ManagedIntakeTeam(singleKeeperSchools,p.Key)))
             .ToDictionary(p=>p.Key,p=>p.Value);
         var before=schools.Values.SelectMany(reader.Members).OrderBy(row=>row.Person).ToArray();
         var academies=schools.ToDictionary(p=>p.Key,p=>p.Value.A);

@@ -1,6 +1,6 @@
-# Youth Intake Live 0.18.1 for Football Manager 27
+# Youth Intake Live 0.19 for Football Manager 27
 
-[Windows x64 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/tag/v0.18.1) · [Colors Dev](https://colorsdev.tech/fm27-youth-intake-live/) · [Italian Youth Revolution](https://colorsdev.tech/fm27-italian-youth-revolution/)
+[Windows x64 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/tag/v0.19) · [Colors Dev](https://colorsdev.tech/fm27-youth-intake-live/) · [Italian Youth Revolution](https://colorsdev.tech/fm27-italian-youth-revolution/)
 
 Youth Intake Live is an optional Windows plugin that helps AI-managed clubs manage squad turnover. It assigns new intake players to the intended squad, moves players up when they age out and checks goalkeeper coverage.
 
@@ -25,4 +25,4 @@ With normal Continue, the 30 July check can run at the next safe stop through 6 
 - Build the C# project with the BepInEx folder passed as `-p:Lib=<path>` and the SHA-256 of `YILReview.exe` passed as `-p:ReviewSHA=<checksum>`. The project embeds the SHA-256 of `PreparaCarriera.ps1`.
 - Run the C# tests with `dotnet run --project tests/Tests.csproj`. Set `PYTHONPATH` to `tools` before running `python -m unittest discover -s tests -p "test_*.py"`.
 
-[Previous version 0.18.0](https://github.com/Matt7046/fm27-youth-intake-live/releases/tag/v0.18.0)
+[Previous version 0.18.1](https://github.com/Matt7046/fm27-youth-intake-live/releases/tag/v0.18.1)
