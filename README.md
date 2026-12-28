@@ -1,6 +1,6 @@
-# Youth Intake Live 0.19 for Football Manager 27
+# Youth Intake Live 0.20 for Football Manager 27
 
-[Windows x64 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/tag/v0.19) · [Colors Dev](https://colorsdev.tech/fm27-youth-intake-live/) · [Italian Youth Revolution](https://colorsdev.tech/fm27-italian-youth-revolution/)
+[Windows x64 ZIP](https://github.com/Matt7046/fm27-youth-intake-live/releases/tag/v0.20) · [Colors Dev](https://colorsdev.tech/fm27-youth-intake-live/) · [Italian Youth Revolution](https://colorsdev.tech/fm27-italian-youth-revolution/)
 
 Youth Intake Live is an optional Windows plugin that helps AI-managed clubs manage squad turnover. It assigns new intake players to the intended squad, moves players up when they age out and checks goalkeeper coverage.
 
@@ -18,11 +18,14 @@ In prove dedicate con Heffem Academy Manager 1.3.19, Youth Intake Live si è att
 
 With normal Continue, the 30 July check can run at the next safe stop through 6 August and shows a summary in FM. · Con Continua, il controllo del 30 luglio può recuperare alla prima sosta utile fino al 6 agosto e mostra un riepilogo in FM.
 
+Install the full **0.20** ZIP once to enable automatic updates. YIL downloads signed releases in the background and applies them when FM next starts. · Installa una volta lo ZIP completo della **0.20**. YIL scarica gli aggiornamenti firmati in background e li applica al prossimo avvio di FM.
+
 ## Build and verification
 
 - Use FM27 for Steam on Windows x64, BepInEx 6 Unity IL2CPP build 785 and the generated FM interop files. The test game version is 27.2.1+2536568.
 - Install Python dependencies from `tools/requirements-build.txt`. From the repository root, run `python -m PyInstaller --onefile --name YILReview --collect-data fmsave --copy-metadata fmsave --add-data Graduation.cs:. --exclude-module tkinter --exclude-module pandas --exclude-module polars tools/roster_review.py`.
 - Build the C# project with the BepInEx folder passed as `-p:Lib=<path>` and the SHA-256 of `YILReview.exe` passed as `-p:ReviewSHA=<checksum>`. The project embeds the SHA-256 of `PreparaCarriera.ps1`.
+- Build `Updates/Updater.csproj` with the same `Lib` and package `ColorsDev.FM27.YILUpdater.dll` under `BepInEx/patchers/`. Run `tools/Sign-Update.ps1 -Version <version> -Package <zip>` on the Windows account that holds the non-exportable signing key. Attach the ZIP, `YIL-Update.json`, and `YIL-Update.json.sig` together to the GitHub release. Update protocol 1 replaces the five managed files inside `BepInEx/plugins/YouthIntakeLive/`. A new preloader requires a manual installation.
 - Run the C# tests with `dotnet run --project tests/Tests.csproj`. Set `PYTHONPATH` to `tools` before running `python -m unittest discover -s tests -p "test_*.py"`.
 
-[Previous version 0.18.1](https://github.com/Matt7046/fm27-youth-intake-live/releases/tag/v0.18.1)
+[Previous version 0.19](https://github.com/Matt7046/fm27-youth-intake-live/releases/tag/v0.19)

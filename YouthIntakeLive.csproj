@@ -6,12 +6,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ColorsDev.FM27.YouthIntakeLive</AssemblyName>
-    <Version>0.19</Version>
+    <Version>0.20</Version>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <Lib>D:\FM27\BepInEx</Lib>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="**/*.cs" /><Compile Include="*.cs" />
+    <Compile Remove="**/*.cs" /><Compile Include="*.cs;Updates/UpdatePackage.cs;Updates/UpdateInstall.cs;Updates/UpdateTrust.cs;Updates/UpdateDownload.cs" />
     <AssemblyMetadata Include="YILReviewSHA256" Value="$(ReviewSHA)" />
 
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
@@ -28,6 +28,7 @@
     <Reference Include="Unity.InputSystem"><HintPath>$(Lib)\interop\Unity.InputSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(Lib)\interop\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UIElementsModule"><HintPath>$(Lib)\interop\UnityEngine.UIElementsModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(Lib)\interop\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Unity.Addressables"><HintPath>$(Lib)\interop\Unity.Addressables.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Unity.ResourceManager"><HintPath>$(Lib)\interop\Unity.ResourceManager.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="SI.UI"><HintPath>$(Lib)\interop\SI.UI.dll</HintPath><Private>false</Private></Reference>

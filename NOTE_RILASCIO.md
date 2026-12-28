@@ -1,3 +1,19 @@
+# Youth Intake Live 0.20
+
+## Italiano
+
+- Installa manualmente lo ZIP completo della 0.20 una volta sola. Da questa versione, YIL controlla in background le release GitHub. La linguetta mostra la versione installata e segnala quando un aggiornamento è pronto.
+- Il pacchetto firmato aggiorna il plugin e i suoi strumenti al prossimo avvio di FM. La copia precedente rimane disponibile per il ripristino.
+- Puoi disattivare gli aggiornamenti nel file di configurazione. Il controllo non richiede un account e non usa i salvataggi.
+
+## English
+
+- Install the full 0.20 ZIP once. YIL now checks GitHub releases in the background. The YIL tab shows the installed version and signals when an update is ready.
+- The signed update installs the plugin and its tools the next time FM starts. The previous installation remains available for rollback.
+- Automatic updates can be turned off in the configuration file. Update checks use neither an account nor save data.
+
+---
+
 # Youth Intake Live 0.19
 
 ## Italiano

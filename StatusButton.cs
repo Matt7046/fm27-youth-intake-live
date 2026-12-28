@@ -8,14 +8,18 @@ namespace ColorsDev.FM27.YouthIntakeLive;
 
 public sealed partial class Plugin {
     const string StatusId="ColorsDev.YIL.Status";
+    static readonly Version InstalledYilVersion=typeof(Plugin).Assembly.GetName().Version!;
+    static readonly string InstalledYilLabel=InstalledYilVersion.ToString(InstalledYilVersion.Build==0?2:3);
     SI.Bindable.Panel? statusPanel;
     VisualElement? statusDrawer;
     Button? statusDetails;
     Button? statusToggle;
+    Button? updateDetails;
     Label? statusLabel;
     Label? statusToggleLabel;
+    Label? updateLabel;
     bool statusExpanded;
-    bool statusFontSet;
+    Font? statusFont;
     long nextStatusUpdate;
     bool statusFailureLogged;
 
@@ -30,10 +34,11 @@ public sealed partial class Plugin {
         statusDrawer=null;
         statusDetails=null;
         statusToggle=null;
+        updateDetails=null;
         statusLabel=null;
         statusToggleLabel=null;
+        updateLabel=null;
         statusExpanded=false;
-        statusFontSet=false;
         nextStatusUpdate=0;
         statusFailureLogged=false;
     }
@@ -61,20 +66,16 @@ public sealed partial class Plugin {
                 Log.LogInfo("STATUS button attached to the in-game HUD.");
             }
 
-            if (!statusFontSet) {
-                int budget=320;
-                var text=StatusFontSource(statusPanel,ref budget);
-                if (text!=null) {
-                    var font=text.resolvedStyle.unityFontDefinition;
-                    statusLabel!.style.unityFontDefinition=font;
-                    statusToggleLabel!.style.unityFontDefinition=font;
-                    statusFontSet=true;
-                }
-            }
-
             bool active=StatusActive();
             bool checking=StatusChecking();
-            string label=active?"YIL · Attivo":checking?"YIL · Verifica":"YIL · Non attivo";
+            string? update=PendingUpdateVersion;
+            string toggleText=update==null?"YIL":"YIL ↑";
+            if(statusToggleLabel!.text!=toggleText) {
+                statusToggleLabel.text=toggleText;
+                SetStatusExpanded(statusExpanded);
+            }
+            string state=active?"Attivo":checking?"Verifica":"Non attivo";
+            string label=$"YIL {InstalledYilLabel} · {state}";
             if(statusLabel!.text!=label) {
                 statusLabel.text=label;
                 var color=active?new Color(0.06f,0.31f,0.25f):
@@ -92,26 +93,21 @@ public sealed partial class Plugin {
         }
     }
 
-    private static TextElement? StatusFontSource(VisualElement? element,ref int budget) {
-        if(element==null || budget--<=0 || !element.visible || element.resolvedStyle.display==DisplayStyle.None)
-            return null;
-        if(element.TryCast<TextElement>() is {} text && text.text is {Length:>2} &&
-            text.worldBound.width>8 && text.resolvedStyle.fontSize>=10)
-            return text;
-        for(int i=0;i<element.childCount && budget>0;i++)
-            if(StatusFontSource(element.ElementAt(i),ref budget) is {} source)return source;
-        return null;
-    }
-
     VisualElement MakeStatusDrawer() {
         var drawer=new VisualElement {name="colorsdev-yil-status",pickingMode=PickingMode.Ignore};
         var style=drawer.style;
         style.position=Position.Absolute;
         style.right=24;
-        style.bottom=24;
+        style.bottom=8;
         style.flexDirection=FlexDirection.Row;
 
-        statusDetails=MakeStatusButton(OpenStatus,138,out statusLabel);
+        updateDetails=MakeStatusButton(OpenUpdateDetails,170,out updateLabel);
+        updateDetails.style.marginRight=4;
+        updateDetails.style.backgroundColor=new Color(0.13f,0.27f,0.42f);
+        updateLabel.text="Aggiornamento pronto";
+        drawer.Add(updateDetails);
+
+        statusDetails=MakeStatusButton(OpenStatus,184,out statusLabel);
         statusDetails.name="colorsdev-yil-status-details";
         statusDetails.tooltip="Dettagli sullo stato di Youth Intake Live";
         statusDetails.style.marginRight=4;
@@ -130,11 +126,18 @@ public sealed partial class Plugin {
     void SetStatusExpanded(bool expanded) {
         statusExpanded=expanded;
         statusDetails!.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
-        statusToggle!.tooltip=expanded?"Nascondi lo stato di Youth Intake Live":
-            "Mostra lo stato di Youth Intake Live";
+        updateDetails!.style.display=expanded && PendingUpdateVersion!=null?DisplayStyle.Flex:DisplayStyle.None;
+        statusToggle!.tooltip=PendingUpdateVersion is {} version
+            ? $"Aggiornamento {version} pronto. Verrà installato al prossimo avvio di Football Manager."
+            : expanded?"Nascondi lo stato di Youth Intake Live":"Mostra lo stato di Youth Intake Live";
     }
 
-    static Button MakeStatusButton(Action action,int width,out Label label) {
+    void OpenUpdateDetails() {
+        if(PendingUpdateVersion is {} version)
+            ShowStatusMessage($"Youth Intake Live {version} è pronto. Verrà installato al prossimo avvio di Football Manager.");
+    }
+
+    Button MakeStatusButton(Action action,int width,out Label label) {
         var button=new Button((Il2CppSystem.Action)action);
         var style=button.style;
         style.marginTop=0;
@@ -148,6 +151,11 @@ public sealed partial class Plugin {
         style.alignItems=Align.Center;
         style.justifyContent=Justify.Center;
         label=new Label {pickingMode=PickingMode.Ignore};
+        statusFont ??= Font.CreateDynamicFontFromOSFont("Segoe UI",14);
+        if(statusFont!=null) {
+            label.style.unityFont=statusFont;
+            label.style.unityFontDefinition=FontDefinition.FromFont(statusFont);
+        }
         label.style.color=Color.white;
         label.style.fontSize=14;
         button.Add(label);

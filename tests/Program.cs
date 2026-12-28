@@ -644,6 +644,7 @@ YouthChecks.Run(Confirm);
 KeeperChecks.Run(Confirm);
 ReloadChecks.Run(Confirm);
 TrialJuly.Run(Confirm);
+UpdateChecks.Run(Confirm);
 Console.WriteLine($"{n} tests passed");
 
 static void VerifyExtendedSeasons(Action<bool,string> expect) {

@@ -1,4 +1,14 @@
-# Youth Intake Live 0.19
+# Youth Intake Live 0.20
+
+## Automatic updates
+
+Install the complete 0.20 ZIP manually once with FM closed. Merge its `BepInEx` folder into the game folder, including the updater DLL under `BepInEx/patchers/`.
+
+YIL checks public GitHub releases in the background shortly after startup and then every 30 minutes. The YIL tab signals when an update is ready. FM installs the signed package the next time it starts. Saves and career settings stay intact.
+
+To turn checks and installation off, close FM and set `Enabled = false` under `[Updates]` in `BepInEx/config/tech.colorsdev.fm27.youth-intake-live.cfg`.
+
+To restore a prior version, close FM and turn off automatic updates. Move `BepInEx/plugins/YouthIntakeLive/` outside `plugins`, then copy the desired version folder from `BepInEx/YouthIntakeLiveUpdates/previous/` into `BepInEx/plugins/` as `YouthIntakeLive`.
 
 Optional Windows x64 plugin for Football Manager 27, tested with the Italian Youth Revolution 1.00.0 database. Use one manager in a single-player career. Verify compatibility after an FM game update before using the plugin again.
 

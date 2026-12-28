@@ -9,7 +9,7 @@ using Flags=FM.UI.ContinueManagerModule.ContinueFlowFlags;
 
 namespace ColorsDev.FM27.YouthIntakeLive;
 
-[BepInPlugin(Id,"Youth Intake Live","0.19")]
+[BepInPlugin(Id,"Youth Intake Live","0.20")]
 public sealed partial class Plugin : BasePlugin
 {
     const string Id="tech.colorsdev.fm27.youth-intake-live";
@@ -114,6 +114,7 @@ public sealed partial class Plugin : BasePlugin
             try { After(typeof(ContinueManagerModule),"GoingOrReturningFromHolidayEvent",nameof(HolidayChange)); }
             catch(Exception e) { Log.LogWarning("Holiday events not available. "+e.Message); }
             Log.LogInfo("Monitoring. Waiting for an approved local career or trial.");
+            StartUpdateChecks();
         } catch(Exception e) { hooks.UnpatchSelf(); Log.LogError(e); }
     }
 
@@ -658,6 +659,7 @@ public sealed partial class Plugin : BasePlugin
     }
     public override bool Unload() {
         if (active!=null) { Log.LogWarning("Temporary order active. Use the stop flag at idle before unloading."); return false; }
+        StopUpdateChecks();
         ReleaseRestorationCard("plugin unloaded");
         ClearReload();
         hooks?.UnpatchSelf();

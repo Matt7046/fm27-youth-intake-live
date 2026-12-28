@@ -33,6 +33,7 @@
     <Compile Include="../ReloadCheck.cs" Link="ReloadCheck.cs"/>
     <Compile Include="../SaveRotation.cs" Link="SaveRotation.cs"/>
     <Compile Include="../ProfileIndex.cs" Link="ProfileIndex.cs"/>
+    <Compile Include="../Updates/UpdatePackage.cs;../Updates/UpdateInstall.cs;../Updates/UpdateDownload.cs" />
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
   </ItemGroup>
 </Project>
