@@ -5,6 +5,7 @@ import datetime as dt
 import json
 from season_reader import get_hash
 from june_review import groups as club_groups, review_year, categories, report, OFFICIAL
+from league_members import YOUTH
 
 
 def retained_terms(clubs, agreement, original):
@@ -44,7 +45,7 @@ def check(doc, ledger, snapshot, day):
         evidence=totals[uid]
         youth=len(evidence)==23 and evidence[16]=='Y'
         keeper=len(evidence)==23 and evidence[16]=='G'
-        allowed={t for d,t,u,m in doc.get('scope') or [] if d in ('P1','P2','U18') and m==parent} if youth else set()
+        allowed={t for d,t,u,m in doc.get('scope') or [] if d in YOUTH and m==parent} if youth else set()
         if (uid in requested or row[1:6]!=[team,parent,current,parent,20 if keeper else 1] or row[8] or
             row[10].replace('-','')!=end or row[10]<=doc['date'] or int(protected)==parent or int(protected) in clubs[parent] or
             (not youth and evidence[11:16] != [season,0,0,0,1]) or

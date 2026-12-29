@@ -43,7 +43,8 @@ def extract(path,day,teams,*,review=False,youth_folder=None,allow_partial_youth=
             from june_review import academies, categories
             roles=categories()
             u23={uid:org for org, group in academies().items() for uid in group if roles[uid]=='U23'}
-            scope=current_scope(game,start,u23)
+            from database_calendar import calendar_from_game
+            scope=current_scope(game,start,u23,lower_primavera=calendar_from_game(game)=="iyr-110")
             teams={r[2] for r in scope}
         players={}
         levels={}

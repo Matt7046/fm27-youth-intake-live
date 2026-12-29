@@ -7,6 +7,11 @@ internal enum HolidayTask { PrepareIntake, ReviewIntake, RestoreOrder, JulyPromo
 internal sealed record HolidayLeg(DateTime Started, DateTime Until, int Actor, int Session,
                                   int? Club, DateTime Stop, HolidayTask Task) {
     internal const int MaximumYears=10;
+
+    internal static DateTime ReturnAfterDays(DateTime day, int days) =>
+        day.Year is >=2026 and <=2399 && days>0 && days<=MaximumYears*366
+            ? day.Date.AddDays(days) : default;
+
     internal static HolidayLeg? Plan(DateTime day,DateTime until,int actor,int session,int? club,int managers,
                                      Season? season=null,bool july=true, Func<int,bool>? spring=null,bool youth=false,DateTime retry=default,DateTime follow=default,
                                      bool processingReview=false) {

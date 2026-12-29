@@ -14,6 +14,13 @@ DIVISIONS = {
     43344150: ('U18',13), 43344151: ('U18',13), 43344152: ('U18',14),
 }
 
+PRIMAVERA_LOWER = {
+    43344144: ('P3', 12), 43344145: ('P3', 12),
+    2000121414: ('P4', 11), 2000121415: ('P4', 11),
+}
+PRIMAVERA = frozenset(('P1', 'P2', 'P3', 'P4'))
+YOUTH = PRIMAVERA | {'U18'}
+
 # V.0.95.0 uses Editor copies. fmsave reports the high word of the copy
 # UID, not the transient competition number shown in the game.
 AB_ORIGINAL = (43344150, 43344151, 43344152)
@@ -74,8 +81,9 @@ def calendar(game, season, divisions=DIVISIONS):
             raise ValueError('Unexpected U18 A/B group sizes')
     return members
 
-def current_scope(game, season, u23):
-    roster = calendar(game,season)
+def current_scope(game, season, u23, *, lower_primavera=False):
+    divisions = {**DIVISIONS, **PRIMAVERA_LOWER} if lower_primavera else DIVISIONS
+    roster = calendar(game, season, divisions)
     clubs=game._context.club_index().club_by_uid
     rows=[]
     for club in clubs.values():
@@ -89,13 +97,17 @@ def current_scope(game, season, u23):
             parent=owner.unique_id if owner else uid
             if not uid or not parent or team.slot!=0 or team.team_type.raw!=0:
                 raise ValueError('Unknown team type')
-            if division in ('P1','P2','U18'):
-                if not owner: raise ValueError('Youth team without parent')
+            if division in YOUTH:
+                if not owner or division in ('P3', 'P4') and team.max_age != 20:
+                    raise ValueError('Unexpected youth affiliate')
             elif owner and u23.get(uid)!=parent:
                 raise ValueError('Unexpected second team')
             rows.append([division,tid,uid,parent])
     if len(rows)!=len(roster) or len({r[1] for r in rows})!=len(rows) or len({r[2] for r in rows})!=len(rows):
         raise ValueError('Duplicate or missing team')
+    primavera = [parent for division, _, _, parent in rows if division in PRIMAVERA]
+    if len(set(primavera)) != len(primavera):
+        raise ValueError('Duplicate Primavera parent')
     seniors={uid for d,_,uid,parent in rows if d in ('A','B') and uid==parent}
     affiliates=[parent for d,_,_,parent in rows if d=='U18']
     if len(affiliates)!=len(seniors) or set(affiliates)!=seniors:

@@ -1,6 +1,7 @@
 """Senior roster policies. Use the division at save time, never parent-club reputation."""
 from collections import defaultdict
 from june_review import OFFICIAL, review_year
+from league_members import YOUTH
 
 # Outfield CA/PA, goalkeeper CA/PA. Both inequalities are strict.
 LIMITS = {'A': (100,120,90,115), 'B': (85,105,75,100),
@@ -15,7 +16,7 @@ class SeniorRules:
         for div, team, club, parent in doc.get('scope') or ():
             if div in LIMITS and club == parent:
                 self.senior[team] = (div, parent)
-            if div in ('P1', 'P2', 'U18') and club != parent:
+            if div in YOUTH and club != parent:
                 self.youth[parent].add(team)
         # Rely on three other named, contracted, non-loan senior goalkeepers.
         # The live plugin checks all three registrations before dispatch.

@@ -16,6 +16,13 @@ JULY_DATABASES = {
     "100 - italian youth revolution v.1.00.0 - prova coppa primavera": ("iyr-100", 154699),
     "100 - iyr - torneo a cinque e giovanili uefa": ("iyr-100", 154931),
     "100-uefa-u18-fm": ("iyr-100", 154931),
+    "fm27 italian youth revolution 1.1": ("iyr-110", 155263),
+    "1.1 - fm27 italian youth revolution - prova primavera": ("iyr-110", 155072),
+    "1.1 - fm27 italian youth revolution - prova primavera k4": ("iyr-110-inactive", 155161),
+    "1.1 - fm27 italian youth revolution - prova primavera l": ("iyr-110", 155161),
+    "1.1 - fm27 italian youth revolution - prova primavera m": ("iyr-110", 155161),
+    "1.1 - fm27 italian youth revolution - prova primavera n": ("iyr-110", 155161),
+    "1.1 - fm27 italian youth revolution - prova primavera o": ("iyr-110", 155161),
 }
 
 
@@ -35,23 +42,28 @@ def identify_calendar(entries):
     return calendar
 
 
+def calendar_from_game(game):
+    if game.info.build != "27.2.1+2536568":
+        raise ValueError("Unsupported game build")
+    with game._context.section("game_db") as section:
+        entries = []
+        database = bytes(section)
+        for length, title, small, large in DATABASE.findall(database):
+            if int.from_bytes(length, "little") == len(title):
+                name = title.decode("utf-8", "replace").casefold().removesuffix(".fmf")
+                entries.append((name, int.from_bytes(small or large, "little")))
+        if len(entries) != database.count(b"CBDN\x01"):
+            raise ValueError("Incomplete database identity")
+    return identify_calendar(entries)
+
+
 def intake_calendar(path):
     if path.is_symlink() or not path.is_file() or path.suffix.casefold() != ".fm":
         raise ValueError("A local save is required")
     before = path.stat()
     with warnings.catch_warnings(record=True), fmsave.open(path) as game:
-        if game.info.build != "27.2.1+2536568":
-            raise ValueError("Unsupported game build")
-        with game._context.section("game_db") as section:
-            entries = []
-            database = bytes(section)
-            for length, title, small, large in DATABASE.findall(database):
-                if int.from_bytes(length, "little") == len(title):
-                    name = title.decode("utf-8", "replace").casefold().removesuffix(".fmf")
-                    entries.append((name, int.from_bytes(small or large, "little")))
-            if len(entries) != database.count(b"CBDN\x01"):
-                raise ValueError("Incomplete database identity")
+        calendar = calendar_from_game(game)
     after = path.stat()
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
         raise ValueError("Save changed during verification")
-    return identify_calendar(entries)
+    return calendar

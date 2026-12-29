@@ -21,7 +21,7 @@ internal static class DatabaseCalendar {
         if (process.ExitCode!=0)
             throw new InvalidDataException("Calendar reader: "+error.GetAwaiter().GetResult().Trim());
         return result switch {
-            "iyr-096" or "iyr-100" or "legacy"=>result,
+            "iyr-096" or "iyr-100" or "iyr-110" or "iyr-110-inactive" or "legacy"=>result,
             _=>throw new InvalidDataException("Unknown calendar reader response")
         };
     }

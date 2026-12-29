@@ -28,6 +28,35 @@ class DatabaseCalendar(unittest.TestCase):
     def test_previous_release(self):
         self.assertEqual(identify_calendar([self.release_096] * 2), "iyr-096")
 
+    def test_110_trial_requires_its_own_identity(self):
+        trial = ("1.1 - fm27 italian youth revolution - prova primavera", 155072)
+        self.assertEqual(identify_calendar([trial] * 2), "iyr-110")
+        self.assertEqual(identify_calendar([("other editor rules", 155072)]), "legacy")
+        with self.assertRaisesRegex(ValueError, "change count"):
+            identify_calendar([(trial[0], 154931)])
+        with self.assertRaisesRegex(ValueError, "More than one"):
+            identify_calendar([trial, self.candidate])
+
+    def test_inactive_primavera_trial_keeps_the_july_calendar(self):
+        trial = ("1.1 - fm27 italian youth revolution - prova primavera k4", 155161)
+        self.assertEqual(identify_calendar([trial] * 2), "iyr-110-inactive")
+        with self.assertRaisesRegex(ValueError, "change count"):
+            identify_calendar([(trial[0], 155160)])
+
+    def test_view_only_primavera_uses_lower_league_calendars(self):
+        for suffix in ("l", "m", "n", "o"):
+            with self.subTest(suffix=suffix):
+                title = f"1.1 - fm27 italian youth revolution - prova primavera {suffix}"
+                self.assertEqual(identify_calendar([(title, 155161)] * 2), "iyr-110")
+                with self.assertRaisesRegex(ValueError, "change count"):
+                    identify_calendar([(title, 155160)])
+
+    def test_110_release_uses_lower_league_calendars(self):
+        title = "fm27 italian youth revolution 1.1"
+        self.assertEqual(identify_calendar([(title, 155263)] * 2), "iyr-110")
+        with self.assertRaisesRegex(ValueError, "change count"):
+            identify_calendar([(title, 155161)])
+
     def test_two_distinct_iyr_files(self):
         with self.assertRaisesRegex(ValueError, "More than one"):
             identify_calendar([self.candidate, self.release_096])

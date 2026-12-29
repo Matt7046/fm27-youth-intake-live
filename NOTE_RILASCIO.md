@@ -1,3 +1,17 @@
+# Youth Intake Live 0.21
+
+## Italiano
+
+- Supporta Italian Youth Revolution 1.1. Le presenze ufficiali di Primavera 3 e 4 contano per il controllo delle rose e degli svincoli CPU. YIL legge il calendario della carriera, anche per chi usa ancora la 1.00.0.
+- Il controllo del 30 luglio funziona anche scegliendo la durata in giorni. Dopo le operazioni, la vacanza riparte in automatico verso la data di ritorno originaria.
+
+## English
+
+- Supports Italian Youth Revolution 1.1. Competitive appearances in Primavera 3 and 4 count towards AI squad and contract reviews. YIL reads the career’s own calendar, including on 1.00.0 saves.
+- The 30 July check also works when a holiday is set by number of days. After the check, FM resumes the holiday automatically and keeps the original return date.
+
+---
+
 # Youth Intake Live 0.20
 
 ## Italiano

@@ -160,6 +160,17 @@ static class JuneChecks {
                 try {JuneReview.ReadTeams(file,new[]{item});return false;}catch(InvalidDataException){return true;}
             }
             ok(Reject(adult with{Team=502}),"reserve with same parent rejected");
+            var lower=new List<string>();
+            foreach(var (code,n) in new[]{("P3",24),("P4",22)}) for(int j=0;j<n;j++) {
+                int next=++id;
+                lower.Add($"{code}\t{next+400}\t{next}\t{53+lower.Count}");
+            }
+            File.WriteAllLines(file,links.Concat(lower));
+            var extended=JuneReview.ReadTeams(file,new[]{adult});
+            ok(extended[53].U20==links.Count+1 && extended[98].U20==links.Count+46,
+                "mapping for both lower Primavera tiers");
+            File.WriteAllLines(file,links.Concat(lower.SkipLast(1)));
+            ok(Reject(adult),"reject incomplete lower Primavera schedule");
             var promoted=Academy.All.Where(x=>x.U23>0).ToArray();
             for(int n=1;n<=4;n++) {
                 var test=links.Take(links.Count-n).ToArray();

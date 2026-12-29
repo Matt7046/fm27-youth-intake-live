@@ -517,6 +517,12 @@ Confirm(!canceledTrip.TryResume(july,345,8,907,1,false,true,true) &&
 Confirm(HolidayLeg.Plan(new(2026,12,4),july.AddDays(4),345,8,null,1)?.Stop==july &&
         HolidayLeg.Plan(leave,DateTime.MaxValue,345,8,907,1)==null &&
         HolidayLeg.Plan(leave,july.AddDays(4),345,8,907,2)==null,"new year supported, indefinite and multiplayer holidays excluded");
+var afterDays=HolidayLeg.ReturnAfterDays(new(2027,7,24,18,0,0),12);
+Confirm(afterDays==new DateTime(2027,8,5) &&
+        HolidayLeg.ReturnAfterDays(new(2028,2,28),2)==new DateTime(2028,3,1) &&
+        HolidayLeg.ReturnAfterDays(new(2027,7,24),0)==default &&
+        HolidayLeg.ReturnAfterDays(new(2027,7,24),int.MaxValue)==default,
+        "numbered holidays retain the native return date and reject invalid durations");
 var december=new DateTime(2027,12,4);
 var endWinter=new DateTime(2028,4,3);
 var prepareDay=new DateTime(2028,3,15);

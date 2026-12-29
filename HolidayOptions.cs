@@ -9,10 +9,12 @@ using Flags=FM.UI.ContinueManagerModule.ContinueFlowFlags;
 
 namespace ColorsDev.FM27.YouthIntakeLive;
 
-// Keep the manager's own holiday reference. Split only an explicit calendar
-// date, and only on a test save that has opted in to July holidays.
+// Keep the manager's own holiday reference and the original return date
+// while scheduling the short stops needed for the July operations.
 public sealed partial class Plugin {
     const string Options="GoOnHoliday.";
+    const string ReturnNumberDays="ReturnNumberDays";
+    const int AfterDays=3;
     const int SpecificDate=4;
     const uint DateId=1651533169, TypeId=1751937652;
     static readonly string[] preferences={"ApplyForJobs","ApplyForJobsDropdownSelectedOption",
@@ -27,7 +29,7 @@ public sealed partial class Plugin {
     bool restarting,confirmedAway;
     long backSince,stepAt,unemploymentPoll;
     int step;
-    bool awaitingStart;
+    bool awaitingStart, awaitingSpecificType;
     DateTime observedDate;
     long changedAt;
     DateTime processingReturnRequested;
@@ -44,7 +46,7 @@ public sealed partial class Plugin {
         if (tripBindings!=null || tabs?.m_bindings is not {} b || !holidayEnabled || !Idle()) return;
         tripBindings=b;
         readTrip=(Action<Key,TypedValue>)OnTripField;
-        var fields=new[]{"ReturnDateType","ReturnDate","CanConfirm","EarliestReturnDate","LatestReturnDate"};
+        var fields=new[]{"ReturnDateType","ReturnDate",ReturnNumberDays,"CanConfirm","EarliestReturnDate","LatestReturnDate"};
         foreach (var prop in fields.Concat(preferences).Select(f=>Options+f).Append("ReturnFromHolidayDate")) {
             var path=(Il2CppSystem.ReadOnlySpan<char>)new BindingPath("game.GameCurrentManager."+prop);
             var key=b.Bind(ref path,b,readTrip);
@@ -151,7 +153,7 @@ public sealed partial class Plugin {
         ReleaseRestorationCard("holiday cancelled");
         if(split!=null) Log.LogInfo($"TRIP cancel {reason}");
         processingReturnRequested=default; processingReviewReturn=false;
-        awaitingStart=confirmedAway=false; observedDate=default; changedAt=0;
+        awaitingStart=awaitingSpecificType=confirmedAway=false; observedDate=default; changedAt=0;
         ClearHolidayUnemployment();
         split=nextLeg=null; step=0; backSince=stepAt=0; acceptedReturn=default;
         originalSettings=Array.Empty<int>();
@@ -163,14 +165,15 @@ public sealed partial class Plugin {
             if (__0.ReturnFromHoliday || !p.CheckTripContext() || !p.OwnReference(__0.HolidayReference) ||
                 p.liveHuman is not int actor || p.sessionId is not int session || !p.Idle()) return true;
             int mode=p.ValueOf("ReturnDateType");
-            var until=ReadDate(p.Field("ReturnDate").Value);
+            var until=mode==AfterDays ? HolidayLeg.ReturnAfterDays(p.day,p.ValueOf(ReturnNumberDays))
+                                      : ReadDate(p.Field("ReturnDate").Value);
             p.Log.LogInfo($"TRIP selected mode={mode} start={p.day:yyyy-MM-dd} until={until:yyyy-MM-dd}");
             if (p.HolidayBoundaryTrial || p.HolidayMoveTrial) {
                 if (mode==SpecificDate && until>p.day)
                     p.ArmHolidayBoundary(until,actor,session);
                 return true;
             }
-            if(mode!=SpecificDate || p.NextLeg(until,actor,session) is not {} candidate ||
+            if(mode is not (SpecificDate or AfterDays) || p.NextLeg(until,actor,session) is not {} candidate ||
                 p.ValueOf("CanConfirm")!=1 || ReadDate(p.Field("EarliestReturnDate").Value)>candidate.Stop ||
                 ReadDate(p.Field("LatestReturnDate").Value)<candidate.Until) return true;
             p.originalSettings=preferences.Select(p.ValueOf).ToArray();
@@ -178,8 +181,12 @@ public sealed partial class Plugin {
             // in the same frame uses the previously selected return date.
             p.split=candidate;
             p.awaitingStart=true;
-            p.stepAt=Environment.TickCount64;
-            p.ChangeDateField("ReturnDate",DateId,AsDate(candidate.Stop));
+            p.awaitingSpecificType=mode==AfterDays;
+            var now=Environment.TickCount64;
+            if (p.awaitingSpecificType) {
+                p.stepAt=now;
+                p.ChangeDateField("ReturnDateType",TypeId,TypedValue.Create(SpecificDate));
+            } else p.RequestFirstStop(candidate.Stop,now);
             p.Log.LogInfo($"TRIP first leg requested {candidate.Stop:yyyy-MM-dd}. Saved {candidate.Until:yyyy-MM-dd}. Task={candidate.Task}.");
             return false;
         } catch(Exception e) {
@@ -187,6 +194,17 @@ public sealed partial class Plugin {
             p.CancelBreak("could not split"); p.Warn("Holiday start "+e.Message);
             return untouched;
         }
+    }
+
+    void RequestFirstStop(DateTime stop,long now) {
+        stepAt=now;
+        observedDate=default;
+        changedAt=0;
+        // When FM already holds this date it need not send a new notification.
+        if (ReadDate(Field("ReturnDate").Value)==stop) {
+            observedDate=stop;
+            changedAt=now;
+        } else ChangeDateField("ReturnDate",DateId,AsDate(stop));
     }
 
     bool SamePreferences() {
@@ -320,6 +338,12 @@ public sealed partial class Plugin {
         if(awaitingStart) {
             if (day!=s.Started || now-stepAt>6000 || !CheckTripContext() || !Idle()) {
                 CancelBreak("first leg not confirmed, leaving FM idle");return;
+            }
+            if (awaitingSpecificType) {
+                if (ValueOf("ReturnDateType")!=SpecificDate) return;
+                awaitingSpecificType=false;
+                RequestFirstStop(s.Stop,now);
+                return;
             }
             if (!s.Confirmed(s.Stop,observedDate,now-stepAt,now-changedAt)) return;
             if (ValueOf("ReturnDateType")!=SpecificDate || ReadDate(Field("ReturnDate").Value)!=s.Stop ||

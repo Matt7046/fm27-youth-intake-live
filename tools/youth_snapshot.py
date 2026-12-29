@@ -2,7 +2,7 @@
 from collections import Counter
 from dataclasses import astuple
 import hashlib
-from league_members import calendar
+from league_members import calendar, PRIMAVERA
 
 # Copied Serie C competitions in the Editor export. Never count the legacy leagues.
 C_GROUPS = {uid: ('U18C', (14, 15, 16)) for uid in
@@ -26,7 +26,7 @@ def families(game, season, scope, sides, clubs, u23, *, include_serie_c=True):
         youth[owner] = c.unique_id
     if include_serie_c and (current != expected or len(current) != len(groups)):
         raise ValueError('U18 C parents do not match Serie C and Academy')
-    primavera = {p: uid for d, _, uid, p in scope if d in ('P1', 'P2')}
+    primavera = {p: uid for d, _, uid, p in scope if d in PRIMAVERA}
     selected = {c.unique_id: c for c in clubs.values() if c.unique_id in youth}
     if selected.keys() != youth.keys():
         raise ValueError('Unknown parent')

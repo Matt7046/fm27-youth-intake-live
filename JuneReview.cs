@@ -160,6 +160,7 @@ internal static class JuneReview {
     internal static Dictionary<int,Academy> ReadTeams(string path,JunePlayer[] rows) {
         if (new FileInfo(path).Length>60000)throw new InvalidDataException("Scope size");
         var expected=new Dictionary<string,int>{{"A",20},{"B",20},{"C",60},{"D",162},{"P1",20},{"P2",32}};
+        var lowerPrimavera=new Dictionary<string,int>{{"P3",24},{"P4",22}};
         var seniorAB=new HashSet<int>();
         var youthAB=new HashSet<int>();
         var schools=new Dictionary<int,Academy>();
@@ -168,8 +169,13 @@ internal static class JuneReview {
         var ids=new HashSet<int>();
         foreach(var line in File.ReadLines(path)) {
             var fields=line.Split('\t');
-            if(fields.Length!=4 || (fields[0]!="U18" && (!expected.ContainsKey(fields[0]) || --expected[fields[0]]<0)))
-                throw new InvalidDataException("Division size");
+            if(fields.Length!=4)throw new InvalidDataException("Division row");
+            string division=fields[0];
+            if(division!="U18") {
+                var counts=lowerPrimavera.ContainsKey(division) ? lowerPrimavera : expected;
+                if(!counts.ContainsKey(division) || --counts[division]<0)
+                    throw new InvalidDataException("Division size");
+            }
             int team=int.Parse(fields[1]),uid=int.Parse(fields[2]),parent=int.Parse(fields[3]);
             if (team is <=0 or >=0x1000000 || uid<=0 || parent<=0 || !ids.Add(uid) || !teams.TryAdd(team,(parent,uid)))
                 throw new InvalidDataException("Duplicate or unknown club");
@@ -180,7 +186,7 @@ internal static class JuneReview {
             if (!schools.TryGetValue(parent,out var a))a=new("FM "+parent,parent,0,0,0);
             schools[parent]=fields[0] switch {
                 "U18" when uid!=parent && a.U18==0=>a with{U18=uid},
-                "P1" or "P2" when uid!=parent && a.U20==0=>a with{U20=uid},
+                "P1" or "P2" or "P3" or "P4" when uid!=parent && a.U20==0=>a with{U20=uid},
                 "A" or "B" or "C" or "D" when uid==parent=>a,
                 "B" or "C" or "D" when Academy.All.Any(x=>x.Parent==parent && x.U23==uid)=>a with{U23=uid},
                 _=>throw new InvalidDataException("Unknown affiliate")
@@ -190,7 +196,9 @@ internal static class JuneReview {
         // never needs its own U18, even when its parent is outside Serie A/B.
         if(seniorAB.Count is <36 or >40 || !seniorAB.SetEquals(youthAB))
             throw new InvalidDataException("Missing or unrelated U18 affiliate");
-        if(expected.Values.Any(value=>value!=0) ||
+        bool lowerComplete=lowerPrimavera.Values.All(value=>value==0);
+        bool lowerAbsent=lowerPrimavera["P3"]==24 && lowerPrimavera["P4"]==22;
+        if((!lowerComplete && !lowerAbsent) || expected.Values.Any(value=>value!=0) ||
             rows.Any(r=>!teams.TryGetValue(r.Team,out var pair) || pair!=(r.Parent,r.Current) ||
                      (r.Rule!="" && r.Division!=divisions[r.Team])))
             throw new InvalidDataException("Player or league outside current calendar");
