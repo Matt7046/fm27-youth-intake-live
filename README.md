@@ -10,9 +10,9 @@ Over several seasons FM can accumulate players who stay under contract without p
 
 Con il passare delle stagioni FM può accumulare giocatori sotto contratto che non scendono mai in campo. Per lasciare spazio alle nuove leve e contenere le rose, YIL può chiedere a FM di svincolare i giocatori inutilizzati che soddisfano i criteri previsti. In Serie A–D valuta anche i fuori età con abilità e potenziale sotto le soglie della categoria, secondo le regole dettagliate nella guida. Il club che alleni e i giocatori in prestito sono protetti. Per svincolare un portiere, devono restarne almeno tre in prima squadra.
 
-In dedicated tests with Heffem Academy Manager 1.3.19, Youth Intake Live activated when managing Inter, Inter U23, Inter U20 and Inter U18. From the first-team role, all three players announced by Academy Manager joined the official intake and were still there after reloading. In the youth roles, Heffem points to the parent club’s academy, which is managed from the first-team role.
+Dedicated tests with Italian Youth Revolution 1.00.0 and Heffem Academy Manager 1.3.19 verified activation as manager of Inter, Inter U23, Inter U20 and Inter U18. From the first-team role, all three announced prospects joined the official intake and remained after reloading. The later 1.1 and YIL 0.21 ten-season test used Academy Manager disabled.
 
-In prove dedicate con Heffem Academy Manager 1.3.19, Youth Intake Live si è attivato allenando Inter, Inter Under 23, Inter Under 20 e Inter Under 18. Dalla prima squadra, tutti e tre i prospetti annunciati da Academy Manager sono entrati nella leva ufficiale e sono rimasti dopo la ricarica. Negli incarichi giovanili, il pannello Heffem rimanda all’accademia della società madre, gestibile dalla prima squadra.
+Le prove dedicate con Italian Youth Revolution 1.00.0 e Heffem Academy Manager 1.3.19 hanno verificato l’attivazione allenando Inter, Under 23, Under 20 e Under 18. Dalla prima squadra, tutti e tre i prospetti annunciati sono entrati nella leva ufficiale e sono rimasti dopo la ricarica. Il successivo collaudo decennale con la 1.1 e YIL 0.21 usa Academy Manager disattivato.
 
 [Guida italiana](GUIDA-LOCALE.md) · [English setup](SETUP-EN.md) · [Release notes](NOTE_RILASCIO.md) · [Report del collaudo e rose](https://colorsdev.tech/fm27-italian-youth-revolution/#collaudo)
 
