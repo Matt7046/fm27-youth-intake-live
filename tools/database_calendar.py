@@ -17,6 +17,7 @@ JULY_DATABASES = {
     "100 - iyr - torneo a cinque e giovanili uefa": ("iyr-100", 154931),
     "100-uefa-u18-fm": ("iyr-100", 154931),
     "fm27 italian youth revolution 1.1": ("iyr-110", 155263),
+    "111 - fm27 italian youth revolution 1.11.0": ("iyr-110", 155263),
     "1.1 - fm27 italian youth revolution - prova primavera": ("iyr-110", 155072),
     "1.1 - fm27 italian youth revolution - prova primavera k4": ("iyr-110-inactive", 155161),
     "1.1 - fm27 italian youth revolution - prova primavera l": ("iyr-110", 155161),

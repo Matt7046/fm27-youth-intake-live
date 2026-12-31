@@ -61,6 +61,14 @@ class DatabaseCalendar(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "More than one"):
             identify_calendar([self.candidate, self.release_096])
 
+    def test_111_release_uses_the_110_calendar(self):
+        candidate = ("111 - fm27 italian youth revolution 1.11.0", 155263)
+        self.assertEqual(identify_calendar([candidate] * 2), "iyr-110")
+        with self.assertRaisesRegex(ValueError, "change count"):
+            identify_calendar([(candidate[0], 155264)])
+        with self.assertRaisesRegex(ValueError, "More than one"):
+            identify_calendar([candidate, ("fm27 italian youth revolution 1.1", 155263)])
+
     def test_unknown_change_count(self):
         with self.assertRaisesRegex(ValueError, "change count"):
             identify_calendar([(self.candidate[0], 154698)])

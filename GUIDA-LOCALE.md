@@ -1,8 +1,8 @@
-# Youth Intake Live 0.21
+# Youth Intake Live 0.21.1
 
 ## Aggiornamenti automatici
 
-Per la prima installazione, estrai lo ZIP completo della 0.21 a gioco chiuso. Unisci la cartella `BepInEx` dello ZIP a quella del gioco. Lo ZIP contiene il componente di avvio in `BepInEx/patchers/`. Se hai già attivato gli aggiornamenti automatici nella 0.20, la linguetta YIL segnala quando la 0.21 è pronta.
+Per la prima installazione, estrai lo ZIP completo della 0.21.1 a gioco chiuso. Unisci la cartella `BepInEx` dello ZIP a quella del gioco. Lo ZIP contiene il componente di avvio in `BepInEx/patchers/`. Se hai già attivato gli aggiornamenti automatici, la linguetta YIL segnala quando la 0.21.1 è pronta.
 
 YIL verifica le nuove release pubbliche GitHub in background, dopo l’avvio e poi ogni 30 minuti. Quando l’aggiornamento è pronto, la linguetta YIL lo segnala. Il pacchetto firmato viene applicato al prossimo avvio di Football Manager. Salvataggi e impostazioni della carriera restano intatti.
 
@@ -10,7 +10,7 @@ Per disattivare il controllo e l’installazione, chiudi FM e imposta `Enabled =
 
 Per tornare alla versione precedente, con FM chiuso disattiva gli aggiornamenti, sposta `BepInEx/plugins/YouthIntakeLive/` fuori dalla cartella `plugins` e copia la cartella della versione desiderata da `BepInEx/YouthIntakeLiveUpdates/previous/` in `BepInEx/plugins/`, chiamandola `YouthIntakeLive`.
 
-Plugin facoltativo per Football Manager 27 su Windows x64, compatibile con Italian Youth Revolution 1.1 e con il calendario della 1.00.0. Il gioco usa un solo allenatore in modalità singolo. Ogni aggiornamento di Football Manager va verificato prima di usare di nuovo il plugin.
+Plugin facoltativo per Football Manager 27 su Windows x64, compatibile con Italian Youth Revolution 1.11.0, 1.1 e con il calendario della 1.00.0. Il gioco usa un solo allenatore in modalità singolo. Ogni aggiornamento di Football Manager va verificato prima di usare di nuovo il plugin.
 
 ## Installazione
 

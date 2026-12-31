@@ -1,3 +1,15 @@
+# Youth Intake Live 0.21.1
+
+## Italiano
+
+- Riconosce le carriere create con Italian Youth Revolution 1.11.0 e usa il relativo calendario per le verifiche di YIL.
+
+## English
+
+- Recognises careers created with Italian Youth Revolution 1.11.0 and uses their calendar for YIL checks.
+
+---
+
 # Youth Intake Live 0.21
 
 ## Italiano
